@@ -66,6 +66,9 @@ Route::prefix('v1')->group(function () {
     Route::post('/internal/spklu/voltron-import', [InternalSpkluIngestController::class, 'storeVoltron'])
         ->middleware('throttle:10,1');
 
+    Route::post('/internal/spklu/terra-charge-import', [InternalSpkluIngestController::class, 'storeTerraCharge'])
+        ->middleware('throttle:10,1');
+
     // OpenChargeMap nearby — serve lokal + auto-harvest titik baru (lazy-sync)
     Route::get('/ocm/nearby', [OcmNearbyController::class, 'nearby']);
 
