@@ -44,6 +44,6 @@ class VoltronPointSchemaTest extends TestCase
     {
         $this->assertSame('', config('spklu.ingest_token'));
         $this->assertSame(0.8, config('spklu.voltron_gate_ratio'));
-        $this->assertSame(['(VOLTRON)'], config('spklu.pln_slice_prefixes'));
+        $this->assertSame(['(VOLTRON)', '(TERRA CHARGE)'], config('spklu.pln_slice_prefixes'));
     }
 }
