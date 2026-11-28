@@ -27,6 +27,7 @@ class SpkluChargerBoxResource extends JsonResource
             'status_updated_at' => $this->status_updated_at?->setTimezone('Asia/Jakarta')->toDateTimeString(),
             // Plug individual (paling granular) — status real-time per-konektor
             'connectors' => ChargingStationConnectorResource::collection($this->whenLoaded('connectors')),
+            'tarif' => $this->tarif,
         ];
     }
 }

@@ -28,7 +28,10 @@ return [
     // Sanity gate import Voltron: titik diterima < ratio × baseline aktif → tolak.
     'voltron_gate_ratio' => 0.8,
 
+    // Sanity gate import Terra Charge (pola voltron_gate_ratio).
+    'terra_charge_gate_ratio' => 0.8,
+
     // Prefix nama_lokasi di master PLN yang di-override data fetch provider —
     // di-exclude dari serving saat adaptor kanonik provider-nya aktif.
-    'pln_slice_prefixes' => ['(VOLTRON)'],
+    'pln_slice_prefixes' => ['(VOLTRON)', '(TERRA CHARGE)'],
 ];

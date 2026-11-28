@@ -61,6 +61,7 @@ class SpkluLocationResource extends JsonResource
             'provider_name' => $this->provider?->name,
             'provider_logo' => $this->provider?->logo ?? null,
             'charger_boxes' => SpkluChargerBoxResource::collection($this->whenLoaded('chargerBoxes')),
+            'tarif' => $this->tarif,
         ];
 
         if ($encode) {

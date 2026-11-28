@@ -37,7 +37,9 @@ class SpkluServing
                     $utama->where('nama_lokasi', 'not like', $prefix.'%');
                 }
             });
-            $q->orWhere('source', CanonicalStationHydrateService::SOURCE_VOLTRON);
+            foreach (CanonicalStationHydrateService::SOURCES_FETCH as $sumberFetch) {
+                $q->orWhere('source', $sumberFetch);
+            }
         });
     }
 
