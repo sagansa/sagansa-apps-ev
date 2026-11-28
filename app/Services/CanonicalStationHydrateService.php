@@ -14,6 +14,7 @@ use App\Models\PlnChargerLocationDetail;
 use App\Models\PlnEsdmStationMatch;
 use App\Models\Provider;
 use App\Models\VoltronPoint;
+use App\Models\TerraChargePoint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -51,6 +52,11 @@ class CanonicalStationHydrateService
     public const SOURCE_OCM = 'ocm';
 
     public const SOURCE_VOLTRON = 'voltron';
+
+    public const SOURCE_TERRA_CHARGE = 'terra_charge';
+
+    /** Sumber adaptor fetch yang di-serving (lihat SpkluServing::applyComposition). */
+    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE];
 
     /** BPS kode_provinsi → nama provinsi (title case, konsisten dgn data historis). */
     public const PROVINCE_BY_BPS_CODE = [
@@ -747,6 +753,7 @@ class CanonicalStationHydrateService
                 'gambar' => $charger->gambar,
                 'harga_pengisian' => $charger->harga_pengisian,
                 'harga_layanan' => $charger->harga_layanan,
+                'tarif' => $charger->tarif,
             ],
             'connectors' => $charger->connectors->map(fn ($kon) => [
                 'source_connector_id' => $kon->source_connector_id,
@@ -1298,7 +1305,9 @@ class CanonicalStationHydrateService
                     : ($masterChanged ? 'updated' : 'unchanged')]++;
 
                 [$chargersWritten, $chargersChanged] = $this->replaceVoltronChargersIfChanged($canonical, $point);
-                $stats['chargers'] += $chargersWritten;
+                if ($chargersChanged) {
+                    $stats['chargers'] += $chargersWritten;
+                }
 
                 if ($chargersChanged && ! $canonical->wasRecentlyCreated) {
                     $canonical->touch();
@@ -1317,6 +1326,64 @@ class CanonicalStationHydrateService
     }
 
     /**
+     * Hydrate stasiun Terra Charge (terra_charge_points) ke charging_stations
+     * (source='terra_charge'). Pola sama dgn hydrateFromVoltron.
+     *
+     * @return array{processed: int, created: int, updated: int, unchanged: int, skipped: int, chargers: int, pruned: int}
+     */
+    public function hydrateFromTerraCharge(): array
+    {
+        $stats = ['processed' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'chargers' => 0, 'pruned' => 0];
+        $activeTerraIds = [];
+
+        $points = TerraChargePoint::query()
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->orderBy('id')
+            ->get();
+
+        DB::connection('ev')->transaction(function () use ($points, &$stats, &$activeTerraIds): void {
+            foreach ($points as $point) {
+                $stats['processed']++;
+
+                $data = $this->buildTerraChargeStationData($point);
+                if ($data === null) {
+                    $stats['skipped']++;
+
+                    continue;
+                }
+
+                [$canonical, $masterChanged] = $this->upsertCanonicalStation(
+                    self::SOURCE_TERRA_CHARGE,
+                    $point->external_id,
+                    $data
+                );
+                $stats[$canonical->wasRecentlyCreated
+                    ? 'created'
+                    : ($masterChanged ? 'updated' : 'unchanged')]++;
+
+                [$chargersWritten, $chargersChanged] = $this->replaceTerraChargersIfChanged($canonical, $point);
+                if ($chargersChanged) {
+                    $stats['chargers'] += $chargersWritten;
+                }
+
+                if ($chargersChanged && ! $canonical->wasRecentlyCreated) {
+                    $canonical->touch();
+                }
+
+                $activeTerraIds[] = $point->external_id;
+            }
+        });
+
+        $stats['pruned'] = ChargingStation::query()
+            ->where('source', self::SOURCE_TERRA_CHARGE)
+            ->when($activeTerraIds !== [], fn ($q) => $q->whereNotIn('source_station_id', $activeTerraIds))
+            ->delete();
+
+        return $stats;
+    }
+
+    /**
      * Bangun data kanonik untuk satu titik Voltron. Return null bila tidak
      * layak di-serving (tanpa nama / tanpa konektor valid).
      */
@@ -1327,7 +1394,7 @@ class CanonicalStationHydrateService
             return null;
         }
 
-        $rows = $this->voltronChargerGroups($point->konektor);
+        $rows = $this->chargerGroups($point->konektor);
         $totalKonektor = (int) array_sum(array_map(fn ($row) => $row['jumlah_konektor'], $rows));
         if ($totalKonektor === 0) {
             return null;
@@ -1337,7 +1404,7 @@ class CanonicalStationHydrateService
             array_map(fn ($row) => $row['type_charge'], $rows)
         );
 
-        $counts = $this->voltronAvailabilityCounts($point->konektor);
+        $counts = $this->availabilityCounts($point->konektor);
 
         [$providerId, $providerName] = $this->resolveVoltronProvider($point->operator);
 
@@ -1375,12 +1442,75 @@ class CanonicalStationHydrateService
     }
 
     /**
+     * Bangun data kanonik untuk satu titik Terra Charge. Return null bila tidak
+     * layak di-serving (tanpa nama / tanpa konektor valid).
+     */
+    private function buildTerraChargeStationData(TerraChargePoint $point): ?array
+    {
+        $namaLokasi = trim((string) $point->nama);
+        if ($namaLokasi === '') {
+            return null;
+        }
+
+        $rows = $this->chargerGroups($point->konektor);
+        $totalKonektor = (int) array_sum(array_map(fn ($row) => $row['jumlah_konektor'], $rows));
+        if ($totalKonektor === 0) {
+            return null;
+        }
+
+        $primaryType = $this->resolvePrimaryTypeCharge(
+            array_map(fn ($row) => $row['type_charge'], $rows)
+        );
+
+        $counts = $this->availabilityCounts($point->konektor);
+
+        [$providerId, $providerName] = $this->resolveVoltronProvider($point->operator);
+
+        $hargaStasiun = is_array($point->raw_payload['terra_charge']['harga_stasiun'] ?? null)
+            ? $point->raw_payload['terra_charge']['harga_stasiun']
+            : null;
+
+        return [
+            'nama_lokasi' => $namaLokasi,
+            'alamat' => $point->alamat,
+            'latitude' => $point->latitude,
+            'longitude' => $point->longitude,
+            'kode_provinsi' => null,
+            'provinsi' => $this->normalizeOcmRegion($point->provinsi),
+            'kabupaten_kota' => $this->normalizeOcmRegion($point->kota),
+            'kategori_tol' => null,
+            'kategori_lokasi' => null,
+            'toll_category' => $this->resolveTollCategory(null, $namaLokasi, $point->alamat),
+            'location_category' => $this->resolveLocationCategory(null, $namaLokasi, $point->alamat),
+            'type_charge' => $primaryType,
+            'watt' => $primaryType !== null ? (self::TYPE_CHARGE_WATT[$primaryType] ?? null) : null,
+            'total_charger' => count($rows),
+            'total_konektor' => $totalKonektor,
+            'nama_badan_usaha' => $point->operator,
+            'provider_id' => $providerId,
+            'provider_name' => $providerName,
+            'harga_pengisian' => null,
+            'harga_layanan' => null,
+            'tarif' => $hargaStasiun,
+            'availability_level' => $this->computeAvailabilityLevel(
+                $counts['available'], 0, $counts['charging'], $totalKonektor
+            ),
+            'available_count' => $counts['available'],
+            'charging_count' => $counts['charging'],
+            'finishing_count' => 0,
+            'status_updated_at' => $point->diambil_pada,
+            'country_code' => 'ID',
+            'raw_payload' => $point->raw_payload ?? ['external_id' => $point->external_id],
+        ];
+    }
+
+    /**
      * Group konektor snapshot Voltron per (nama, daya) menjadi baris charger
      * — dua entry konektor identik digabung menjadi satu box dgn jumlah.
      *
      * @return list<array{nama: string, daya_kw: float|null, jumlah_konektor: int, type_charge: string|null}>
      */
-    private function voltronChargerGroups($konektor): array
+    private function chargerGroups($konektor): array
     {
         $groups = [];
 
@@ -1414,7 +1544,7 @@ class CanonicalStationHydrateService
      * Hitung jumlah konektor per status snapshot (Available/Charging).
      * Status lain (Unavailable/Offline/unknown) hanya masuk total.
      */
-    private function voltronAvailabilityCounts($konektor): array
+    private function availabilityCounts($konektor): array
     {
         $available = 0;
         $charging = 0;
@@ -1490,7 +1620,7 @@ class CanonicalStationHydrateService
     {
         $desired = [];
 
-        foreach ($this->voltronChargerGroups($point->konektor) as $row) {
+        foreach ($this->chargerGroups($point->konektor) as $row) {
             $desired[] = [
                 'charger' => [
                     'source_charger_id' => null,
@@ -1512,6 +1642,113 @@ class CanonicalStationHydrateService
         }
 
         return $desired;
+    }
+
+    /**
+     * Replace child charger Terra HANYA bila berbeda.
+     *
+     * @return array{0: int, 1: bool}
+     */
+    private function replaceTerraChargersIfChanged(ChargingStation $canonical, TerraChargePoint $point): array
+    {
+        $desired = $this->buildDesiredTerraChargers($point);
+
+        if ($this->buildExistingChargerSnapshot($canonical) == $desired) {
+            return [count($desired), false];
+        }
+
+        $canonical->chargers()->delete();
+
+        foreach ($desired as $row) {
+            ChargingStationCharger::create(
+                array_merge($row['charger'], ['station_id' => $canonical->id])
+            );
+        }
+
+        return [count($desired), true];
+    }
+
+    /**
+     * Charger box kanonik dari grup konektor Terra + tarif provider-native.
+     *
+     * @return list<array{charger: array<string, mixed>}>
+     */
+    private function buildDesiredTerraChargers(TerraChargePoint $point): array
+    {
+        $desired = [];
+        $blob = is_array($point->raw_payload['terra_charge'] ?? null)
+            ? $point->raw_payload['terra_charge'] : [];
+        $hargaPerDevice = is_array($blob['harga'] ?? null) ? $blob['harga'] : [];
+
+        foreach ($this->chargerGroups($point->konektor) as $row) {
+            $desired[] = [
+                'charger' => [
+                    'source_charger_id' => null,
+                    'chargerbox_id' => null,
+                    'type_charge' => $row['type_charge'],
+                    'nama' => $row['nama'],
+                    'watt' => $row['daya_kw'] !== null
+                        ? rtrim(rtrim(number_format($row['daya_kw'], 1, '.', ''), '0'), '.').' kW'
+                        : ($row['type_charge'] !== null ? (self::TYPE_CHARGE_WATT[$row['type_charge']] ?? null) : null),
+                    'jumlah_charger' => 1,
+                    'jumlah_konektor' => $row['jumlah_konektor'],
+                    'icon' => null,
+                    'gambar' => null,
+                    'harga_pengisian' => null,
+                    'harga_layanan' => null,
+                    'tarif' => $this->tarifChargerTerra($row, $blob, $hargaPerDevice),
+                ],
+                'connectors' => [],
+            ];
+        }
+
+        return $desired;
+    }
+
+    /**
+     * Tarif charger box Terra (provider-native): harga per kWh dari konektor
+     * live pertama yang cocok (port_type + daya) di blob chargers[], diperkaya
+     * breakdown price-details per device bila snapshot punya.
+     */
+    private function tarifChargerTerra(array $row, array $blob, array $hargaPerDevice): ?array
+    {
+        $konektorCocok = null;
+        foreach ((array) ($blob['chargers'] ?? []) as $charger) {
+            foreach ((array) ($charger['connectors'] ?? []) as $kon) {
+                if (! is_array($kon)) {
+                    continue;
+                }
+                $port = strtolower(trim((string) ($kon['port_type'] ?? '')));
+                $daya = is_numeric($kon['max_power'] ?? null) ? (float) $kon['max_power'] : null;
+                if ($port === strtolower($row['nama']) && $daya !== null
+                    && (string) $daya === (string) $row['daya_kw']) {
+                    $konektorCocok = $kon;
+
+                    break 2;
+                }
+            }
+        }
+
+        if ($konektorCocok === null || ! is_numeric($konektorCocok['price'] ?? null)) {
+            return null;
+        }
+
+        $tarif = [
+            'harga_per_kwh' => (float) $konektorCocok['price'],
+            'per_unit' => $konektorCocok['per_unit'] ?? null,
+            'calculate_on' => $konektorCocok['calculate_on'] ?? null,
+            'currency' => $konektorCocok['currency'] ?? 'Rp',
+        ];
+
+        foreach ($hargaPerDevice as $breakdown) {
+            if (is_array($breakdown) && isset($breakdown['service_fee'])) {
+                $tarif['breakdown'] = $breakdown;
+
+                break;
+            }
+        }
+
+        return $tarif;
     }
 
     /**
