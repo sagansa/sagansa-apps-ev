@@ -32,6 +32,7 @@ class ChargingStationCharger extends Model
         'gambar',
         'harga_pengisian',
         'harga_layanan',
+        'tarif',
         'availability_level',
         'available_count',
         'charging_count',
@@ -46,6 +47,7 @@ class ChargingStationCharger extends Model
         'charging_count' => 'integer',
         'finishing_count' => 'integer',
         'status_updated_at' => 'datetime',
+        'tarif' => 'array',
     ];
 
     public function station()

@@ -46,6 +46,7 @@ class ChargingStation extends Model
         'provider_name',
         'harga_pengisian',
         'harga_layanan',
+        'tarif',
         'estimasi',
         'estimasi_menit',
         'jarak',
@@ -58,7 +59,6 @@ class ChargingStation extends Model
     ];
 
     protected $casts = [
-        'source_station_id' => 'integer',
         'latitude' => 'float',
         'longitude' => 'float',
         'total_charger' => 'integer',
@@ -71,6 +71,7 @@ class ChargingStation extends Model
         'finishing_count' => 'integer',
         'status_updated_at' => 'datetime',
         'raw_payload' => 'array',
+        'tarif' => 'array',
     ];
 
     public function provider()
