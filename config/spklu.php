@@ -39,5 +39,5 @@ return [
 
     // Prefix nama_lokasi di master PLN yang di-override data fetch provider —
     // di-exclude dari serving saat adaptor kanonik provider-nya aktif.
-    'pln_slice_prefixes' => ['(VOLTRON)', '(TERRA CHARGE)', '(iGreen+)'],
+    'pln_slice_prefixes' => ['(VOLTRON)', '(TERRA CHARGE)', '(iGreen+)', '(iGreen +)'],
 ];
