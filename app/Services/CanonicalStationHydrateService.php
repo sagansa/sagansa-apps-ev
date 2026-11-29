@@ -17,6 +17,7 @@ use App\Models\VoltronPoint;
 use App\Models\TerraChargePoint;
 use App\Models\EchargeIntlPoint;
 use App\Models\IgreenPoint;
+use App\Models\InviPoint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -61,8 +62,10 @@ class CanonicalStationHydrateService
 
     public const SOURCE_IGREEN = 'igreen';
 
+    public const SOURCE_INVI = 'invi';
+
     /** Sumber adaptor fetch yang di-serving (lihat SpkluServing::applyComposition). */
-    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN];
+    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_INVI];
 
     /** BPS kode_provinsi → nama provinsi (title case, konsisten dgn data historis). */
     public const PROVINCE_BY_BPS_CODE = [
@@ -1535,6 +1538,70 @@ class CanonicalStationHydrateService
     }
 
     /**
+     * Hydrate titik INVI (source=invi) — pola hydrateFromIgreen. Titik
+     * invi_points berkoordinat → upsert charging_stations + replace child
+     * charger per box (snapshot INVI punya daya & tarif per plug).
+     */
+    public function hydrateFromInvi(): array
+    {
+        $stats = ['processed' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'chargers' => 0, 'pruned' => 0];
+        $activeInviIds = [];
+
+        $points = InviPoint::query()
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->orderBy('id')
+            ->get();
+
+        DB::connection('ev')->transaction(function () use ($points, &$stats, &$activeInviIds): void {
+            foreach ($points as $point) {
+                $stats['processed']++;
+
+                $data = $this->buildInviStationData($point);
+                if ($data === null) {
+                    $stats['skipped']++;
+
+                    continue;
+                }
+
+                [$canonical, $masterChanged] = $this->upsertCanonicalStation(
+                    self::SOURCE_INVI,
+                    $point->external_id,
+                    $data
+                );
+                $stats[$canonical->wasRecentlyCreated
+                    ? 'created'
+                    : ($masterChanged ? 'updated' : 'unchanged')]++;
+
+                [$chargersWritten, $chargersChanged] = $this->replaceInviChargersIfChanged($canonical, $point);
+                if ($chargersChanged) {
+                    $stats['chargers'] += $chargersWritten;
+                }
+
+                if ($chargersChanged && ! $canonical->wasRecentlyCreated) {
+                    $canonical->touch();
+                }
+
+                $activeInviIds[] = $point->external_id;
+            }
+        });
+
+        if ($points->isNotEmpty() && $activeInviIds === []) {
+            // Semua titik snapshot ada tapi SEMUA di-skip (tidak layak
+            // hydrate) → tanpa titik aktif. Prune di-skip agar snapshot
+            // yang tidak layak tidak menghapus SEMUA station source ini.
+            $stats['pruned'] = 0;
+        } else {
+            $stats['pruned'] = ChargingStation::query()
+                ->where('source', self::SOURCE_INVI)
+                ->when($activeInviIds !== [], fn ($q) => $q->whereNotIn('source_station_id', $activeInviIds))
+                ->delete();
+        }
+
+        return $stats;
+    }
+
+    /**
      * Bangun data kanonik untuk satu titik Voltron. Return null bila tidak
      * layak di-serving (tanpa nama / tanpa konektor valid).
      */
@@ -2215,6 +2282,201 @@ class CanonicalStationHydrateService
         }
 
         return $desired;
+    }
+
+    /**
+     * Charger box kanonik INVI — SATU box per charger fisik di blob
+     * chargers[] (snapshot INVI punya daya & tarif per plug, beda dari
+     * iGreen yang hanya punya grup). Watt dari daya_kw plug pertama; tarif
+     * OCPI-style dari blob plug (harga_per_kwh ENERGY + biaya_admin FLAT).
+     *
+     * @return list<array{charger: array<string, mixed>}>
+     */
+    private function buildDesiredInviChargers(InviPoint $point): array
+    {
+        $desired = [];
+
+        foreach ((array) ($point->raw_payload['invi']['chargers'] ?? []) as $charger) {
+            if (! is_array($charger)) {
+                continue;
+            }
+
+            $dayaKw = null;
+            $tarif = null;
+            foreach ((array) ($charger['konektor'] ?? []) as $kon) {
+                if (! is_array($kon)) {
+                    continue;
+                }
+                if ($dayaKw === null && is_numeric($kon['daya_kw'] ?? null)) {
+                    $dayaKw = (float) $kon['daya_kw'];
+                }
+                if ($tarif === null && is_array($kon['tarif'] ?? null)) {
+                    $tarif = $this->tarifPlugInvi($kon['tarif']);
+                }
+                if ($dayaKw !== null && $tarif !== null) {
+                    break;
+                }
+            }
+
+            $desired[] = [
+                'charger' => [
+                    'source_charger_id' => $charger['id'] ?? null,
+                    'chargerbox_id' => null,
+                    'type_charge' => $this->deriveCanonicalTypeFromPower($dayaKw),
+                    'nama' => trim((string) ($charger['nama'] ?? '')) ?: null,
+                    'watt' => $dayaKw !== null
+                        ? rtrim(rtrim(number_format($dayaKw, 1, '.', ''), '0'), '.').' kW'
+                        : null,
+                    'jumlah_charger' => 1,
+                    'jumlah_konektor' => count((array) ($charger['konektor'] ?? [])),
+                    'icon' => null,
+                    'gambar' => null,
+                    'harga_pengisian' => null,
+                    'harga_layanan' => null,
+                    'tarif' => $tarif,
+                ],
+                'connectors' => [], // plug individual terangkum di jumlah_konektor box
+            ];
+        }
+
+        return $desired;
+    }
+
+    /**
+     * Tarif plug INVI (blob konektor[].tarif hasil fetch): harga_per_kwh
+     * ENERGY + biaya_admin FLAT; breakdown menyimpan PPN & mata uang
+     * verbatim. Bentuk tarif mengikuti pola Terra/E-Charge/iGreen:
+     * harga_per_kwh + breakdown.
+     */
+    private function tarifPlugInvi(array $blob): ?array
+    {
+        $kwh = is_numeric($blob['harga_per_kwh'] ?? null) ? (float) $blob['harga_per_kwh'] : null;
+        $admin = is_numeric($blob['biaya_admin'] ?? null) ? (float) $blob['biaya_admin'] : null;
+        if ($kwh === null && $admin === null) {
+            return null;
+        }
+
+        $tarif = [
+            'harga_per_kwh' => $kwh,
+            'currency' => is_string($blob['currency'] ?? null) ? $blob['currency'] : 'Rp',
+        ];
+
+        $breakdown = [
+            'service_fee' => $admin ?? 0.0,
+        ];
+        if (is_numeric($blob['vat_energi_persen'] ?? null)) {
+            $breakdown['vat_energi_persen'] = (float) $blob['vat_energi_persen'];
+        }
+        $tarif['breakdown'] = $breakdown;
+
+        return $tarif;
+    }
+
+    /**
+     * Replace child charger INVI HANYA bila berubah — pola
+     * replaceIgreenChargersIfChanged. Identik → nol penulisan (idempoten).
+     *
+     * @return array{0: int, 1: bool}
+     */
+    private function replaceInviChargersIfChanged(ChargingStation $canonical, InviPoint $point): array
+    {
+        $desired = $this->buildDesiredInviChargers($point);
+
+        if ($this->buildExistingChargerSnapshot($canonical) == $desired) {
+            return [count($desired), false];
+        }
+
+        $canonical->chargers()->delete();
+
+        foreach ($desired as $row) {
+            ChargingStationCharger::create(
+                array_merge($row['charger'], ['station_id' => $canonical->id])
+            );
+        }
+
+        return [count($desired), true];
+    }
+
+    /**
+     * Bangun data kanonik untuk satu titik INVI. Return null bila tidak
+     * layak hydrate (nama kosong, tanpa konektor). Tarif dari plug pertama
+     * yang punya harga; availability dari status konektor snapshot
+     * (available/charging — lowercase OCPI, langsung cocok).
+     */
+    private function buildInviStationData(InviPoint $point): ?array
+    {
+        $namaLokasi = trim((string) $point->nama);
+        if ($namaLokasi === '') {
+            return null;
+        }
+
+        $rows = $this->chargerGroups($point->konektor);
+        $totalKonektor = (int) array_sum(array_map(fn ($row) => $row['jumlah_konektor'], $rows));
+        if ($totalKonektor === 0) {
+            return null;
+        }
+
+        $primaryType = $this->resolvePrimaryTypeCharge(
+            array_map(fn ($row) => $row['type_charge'], $rows)
+        );
+
+        $counts = $this->availabilityCounts($point->konektor);
+
+        [$providerId, $providerName] = $this->resolveVoltronProvider($point->operator);
+
+        return [
+            'nama_lokasi' => $namaLokasi,
+            'alamat' => $point->alamat,
+            'latitude' => $point->latitude,
+            'longitude' => $point->longitude,
+            'kode_provinsi' => null,
+            'provinsi' => $this->normalizeOcmRegion($point->provinsi),
+            'kabupaten_kota' => $this->normalizeOcmRegion($point->kota),
+            'kategori_tol' => null,
+            'kategori_lokasi' => null,
+            'toll_category' => $this->resolveTollCategory(null, $namaLokasi, $point->alamat),
+            'location_category' => $this->resolveLocationCategory(null, $namaLokasi, $point->alamat),
+            'type_charge' => $primaryType,
+            'watt' => $primaryType !== null ? (self::TYPE_CHARGE_WATT[$primaryType] ?? null) : null,
+            'total_charger' => count($rows),
+            'total_konektor' => $totalKonektor,
+            'nama_badan_usaha' => $point->operator,
+            'provider_id' => $providerId,
+            'provider_name' => $providerName,
+            'harga_pengisian' => null,
+            'harga_layanan' => null,
+            'tarif' => $this->tarifStasiunInvi($point),
+            'availability_level' => $this->computeAvailabilityLevel(
+                $counts['available'], 0, $counts['charging'], $totalKonektor
+            ),
+            'available_count' => $counts['available'],
+            'charging_count' => $counts['charging'],
+            'finishing_count' => 0,
+            'status_updated_at' => $point->diambil_pada,
+            'country_code' => 'ID',
+            'raw_payload' => $point->raw_payload ?? ['external_id' => $point->external_id],
+        ];
+    }
+
+    /**
+     * Tarif stasiun INVI (provider-native): harga_per_kwh dari plug pertama
+     * yang punya harga ENERGY di blob chargers[]; breakdown menyimpan
+     * biaya_admin (FLAT) + PPN verbatim.
+     */
+    private function tarifStasiunInvi(InviPoint $point): ?array
+    {
+        foreach ((array) ($point->raw_payload['invi']['chargers'] ?? []) as $charger) {
+            foreach ((array) ($charger['konektor'] ?? []) as $kon) {
+                if (! is_array($kon) || ! is_array($kon['tarif'] ?? null)) {
+                    continue;
+                }
+                if (is_numeric($kon['tarif']['harga_per_kwh'] ?? null)) {
+                    return $this->tarifPlugInvi($kon['tarif']);
+                }
+            }
+        }
+
+        return null;
     }
 
     /**

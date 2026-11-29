@@ -75,6 +75,9 @@ Route::prefix('v1')->group(function () {
     Route::post('/internal/spklu/igreen-import', [InternalSpkluIngestController::class, 'storeIgreen'])
         ->middleware('throttle:10,1');
 
+    Route::post('/internal/spklu/invi-import', [InternalSpkluIngestController::class, 'storeInvi'])
+        ->middleware('throttle:10,1');
+
     // OpenChargeMap nearby — serve lokal + auto-harvest titik baru (lazy-sync)
     Route::get('/ocm/nearby', [OcmNearbyController::class, 'nearby']);
 
