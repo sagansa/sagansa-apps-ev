@@ -34,7 +34,10 @@ return [
     // Sanity gate import E-Charge International (pola voltron_gate_ratio).
     'echarge_intl_gate_ratio' => 0.8,
 
+    // Sanity gate import iGreen+ (pola voltron_gate_ratio).
+    'igreen_gate_ratio' => 0.8,
+
     // Prefix nama_lokasi di master PLN yang di-override data fetch provider —
     // di-exclude dari serving saat adaptor kanonik provider-nya aktif.
-    'pln_slice_prefixes' => ['(VOLTRON)', '(TERRA CHARGE)'],
+    'pln_slice_prefixes' => ['(VOLTRON)', '(TERRA CHARGE)', '(iGreen+)'],
 ];

@@ -16,6 +16,7 @@ use App\Models\Provider;
 use App\Models\VoltronPoint;
 use App\Models\TerraChargePoint;
 use App\Models\EchargeIntlPoint;
+use App\Models\IgreenPoint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -58,8 +59,10 @@ class CanonicalStationHydrateService
 
     public const SOURCE_ECHARGE_INTL = 'echarge_intl';
 
+    public const SOURCE_IGREEN = 'igreen';
+
     /** Sumber adaptor fetch yang di-serving (lihat SpkluServing::applyComposition). */
-    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL];
+    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN];
 
     /** BPS kode_provinsi → nama provinsi (title case, konsisten dgn data historis). */
     public const PROVINCE_BY_BPS_CODE = [
@@ -1467,6 +1470,71 @@ class CanonicalStationHydrateService
     }
 
     /**
+     * Hydrate stasiun iGreen+ (igreen_points) ke charging_stations
+     * (source='igreen'). Pola sama dgn hydrateFromEchargeIntl.
+     *
+     * @return array{processed: int, created: int, updated: int, unchanged: int, skipped: int, chargers: int, pruned: int}
+     */
+    public function hydrateFromIgreen(): array
+    {
+        $stats = ['processed' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'chargers' => 0, 'pruned' => 0];
+        $activeIgreenIds = [];
+
+        $points = IgreenPoint::query()
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->orderBy('id')
+            ->get();
+
+        DB::connection('ev')->transaction(function () use ($points, &$stats, &$activeIgreenIds): void {
+            foreach ($points as $point) {
+                $stats['processed']++;
+
+                $data = $this->buildIgreenStationData($point);
+                if ($data === null) {
+                    $stats['skipped']++;
+
+                    continue;
+                }
+
+                [$canonical, $masterChanged] = $this->upsertCanonicalStation(
+                    self::SOURCE_IGREEN,
+                    $point->external_id,
+                    $data
+                );
+                $stats[$canonical->wasRecentlyCreated
+                    ? 'created'
+                    : ($masterChanged ? 'updated' : 'unchanged')]++;
+
+                [$chargersWritten, $chargersChanged] = $this->replaceIgreenChargersIfChanged($canonical, $point);
+                if ($chargersChanged) {
+                    $stats['chargers'] += $chargersWritten;
+                }
+
+                if ($chargersChanged && ! $canonical->wasRecentlyCreated) {
+                    $canonical->touch();
+                }
+
+                $activeIgreenIds[] = $point->external_id;
+            }
+        });
+
+        if ($points->isNotEmpty() && $activeIgreenIds === []) {
+            // Semua titik snapshot ada tapi SEMUA di-skip (tidak layak
+            // hydrate) → tanpa titik aktif. Prune di-skip agar snapshot
+            // yang tidak layak tidak menghapus SEMUA station source ini.
+            $stats['pruned'] = 0;
+        } else {
+            $stats['pruned'] = ChargingStation::query()
+                ->where('source', self::SOURCE_IGREEN)
+                ->when($activeIgreenIds !== [], fn ($q) => $q->whereNotIn('source_station_id', $activeIgreenIds))
+                ->delete();
+        }
+
+        return $stats;
+    }
+
+    /**
      * Bangun data kanonik untuk satu titik Voltron. Return null bila tidak
      * layak di-serving (tanpa nama / tanpa konektor valid).
      */
@@ -1939,6 +2007,214 @@ class CanonicalStationHydrateService
         }
 
         return $tarif;
+    }
+
+    /**
+     * Bangun data kanonik untuk satu titik iGreen+. Return null bila tidak
+     * layak di-serving (tanpa nama / tanpa konektor valid). Tarif
+     * provider-native dari blob igreen (harga[] slot time-of-use: kwh +
+     * servis per kWh, terpisah DC/AC); availability dari hitungan gun
+     * DC/AC snapshot (dc_free/ac_free = available, *_charging = charging).
+     */
+    private function buildIgreenStationData(IgreenPoint $point): ?array
+    {
+        $namaLokasi = trim((string) $point->nama);
+        if ($namaLokasi === '') {
+            return null;
+        }
+
+        $rows = $this->chargerGroups($point->konektor);
+        $totalKonektor = (int) array_sum(array_map(fn ($row) => $row['jumlah_konektor'], $rows));
+        if ($totalKonektor === 0) {
+            return null;
+        }
+
+        $primaryType = $this->resolvePrimaryTypeCharge(
+            array_map(fn ($row) => $row['type_charge'], $rows)
+        );
+
+        $counts = $this->igreenGunCounts($point);
+
+        [$providerId, $providerName] = $this->resolveVoltronProvider($point->operator);
+
+        return [
+            'nama_lokasi' => $namaLokasi,
+            'alamat' => $point->alamat,
+            'latitude' => $point->latitude,
+            'longitude' => $point->longitude,
+            'kode_provinsi' => null,
+            'provinsi' => $this->normalizeOcmRegion($point->provinsi),
+            'kabupaten_kota' => $this->normalizeOcmRegion($point->kota),
+            'kategori_tol' => null,
+            'kategori_lokasi' => null,
+            'toll_category' => $this->resolveTollCategory(null, $namaLokasi, $point->alamat),
+            'location_category' => $this->resolveLocationCategory(null, $namaLokasi, $point->alamat),
+            'type_charge' => $primaryType,
+            'watt' => $primaryType !== null ? (self::TYPE_CHARGE_WATT[$primaryType] ?? null) : null,
+            'total_charger' => count($rows),
+            'total_konektor' => $totalKonektor,
+            'nama_badan_usaha' => $point->operator,
+            'provider_id' => $providerId,
+            'provider_name' => $providerName,
+            'harga_pengisian' => null,
+            'harga_layanan' => null,
+            'tarif' => $this->tarifStasiunIgreen($point, $this->igreenGrupDc($rows)),
+            'availability_level' => $this->computeAvailabilityLevel(
+                $counts['available'], 0, $counts['charging'], $totalKonektor
+            ),
+            'available_count' => $counts['available'],
+            'charging_count' => $counts['charging'],
+            'finishing_count' => 0,
+            'status_updated_at' => $point->diambil_pada,
+            'country_code' => 'ID',
+            'raw_payload' => $point->raw_payload ?? ['external_id' => $point->external_id],
+        ];
+    }
+
+    /**
+     * Hitungan konektor per status dari blob gun iGreen (dc/ac × total/free/
+     * charging) — sumber lebih akurat daripada kolom konektor (status-nya
+     * null). Fallback availabilityCounts() bila gun tidak ada.
+     *
+     * @return array{available: int, charging: int}
+     */
+    private function igreenGunCounts(IgreenPoint $point): array
+    {
+        $gun = is_array($point->raw_payload['igreen']['gun'] ?? null)
+            ? $point->raw_payload['igreen']['gun'] : [];
+
+        $available = (int) ($gun['dc_free'] ?? 0) + (int) ($gun['ac_free'] ?? 0);
+        $charging = (int) ($gun['dc_charging'] ?? 0) + (int) ($gun['ac_charging'] ?? 0);
+
+        if ($available === 0 && $charging === 0
+            && ((int) ($gun['dc_total'] ?? 0) + (int) ($gun['ac_total'] ?? 0)) === 0) {
+            return $this->availabilityCounts($point->konektor);
+        }
+
+        return ['available' => $available, 'charging' => $charging];
+    }
+
+    /**
+     * Grup konektor iGreen DC atau bukan — dipakai memilih fee slot harga
+     * (dc_kwh_idr vs ac_kwh_idr). Nama mengandung AC/Type (mis. "Type 2")
+     * dianggap AC; sisanya (CCS2 dst.) DC — jaringan iGreen fokus DC.
+     *
+     * @param  list<array{nama: string, daya_kw: float|null, jumlah_konektor: int, type_charge: string|null}>  $rows
+     */
+    private function igreenGrupDc(array $rows): bool
+    {
+        foreach ($rows as $row) {
+            if (preg_match('/\b(ac|type\s*-?\s*[12])\b/i', (string) $row['nama'])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Tarif stasiun iGreen (provider-native): harga[] slot time-of-use —
+     * harga_per_kwh dari slot aktif pertama (fee DC atau AC sesuai grup
+     * konektor), breakdown menyimpan jadwal slot verbatim + jam operasional
+     * agar pergeseran tarif per jam tetap bisa dibaca klien. Bentuk tarif
+     * mengikuti pola Terra/E-Charge: harga_per_kwh + breakdown.service_fee.
+     */
+    private function tarifStasiunIgreen(IgreenPoint $point, bool $dc = true): ?array
+    {
+        $blob = is_array($point->raw_payload['igreen'] ?? null)
+            ? $point->raw_payload['igreen'] : [];
+
+        $slots = array_values(array_filter(
+            (array) ($blob['harga'] ?? []),
+            fn ($slot) => is_array($slot)
+                && (is_numeric($slot['dc_kwh_idr'] ?? null) || is_numeric($slot['ac_kwh_idr'] ?? null))
+        ));
+        if ($slots === []) {
+            return null;
+        }
+
+        $kunciKwh = $dc ? 'dc_kwh_idr' : 'ac_kwh_idr';
+        $kunciServis = $dc ? 'dc_servis_idr' : 'ac_servis_idr';
+        $slot = $slots[0];
+        $kwh = is_numeric($slot[$kunciKwh] ?? null) ? (float) $slot[$kunciKwh] : (float) ($slot[$kunciKwh === 'dc_kwh_idr' ? 'ac_kwh_idr' : 'dc_kwh_idr']);
+
+        $tarif = [
+            'harga_per_kwh' => $kwh,
+            'currency' => 'Rp',
+        ];
+
+        $breakdown = [
+            'service_fee' => is_numeric($slot[$kunciServis] ?? null) ? (float) $slot[$kunciServis] : 0.0,
+            'jadwal' => $slots,
+        ];
+        if (isset($blob['jam_operasional'])) {
+            $breakdown['jam_operasional'] = $blob['jam_operasional'];
+        }
+        $tarif['breakdown'] = $breakdown;
+
+        return $tarif;
+    }
+
+    /**
+     * Replace child charger iGreen HANYA bila berubah — pola
+     * replaceEchargeChargersIfChanged. Identik → nol penulisan (idempoten).
+     *
+     * @return array{0: int, 1: bool}
+     */
+    private function replaceIgreenChargersIfChanged(ChargingStation $canonical, IgreenPoint $point): array
+    {
+        $desired = $this->buildDesiredIgreenChargers($point);
+
+        if ($this->buildExistingChargerSnapshot($canonical) == $desired) {
+            return [count($desired), false];
+        }
+
+        $canonical->chargers()->delete();
+
+        foreach ($desired as $row) {
+            ChargingStationCharger::create(
+                array_merge($row['charger'], ['station_id' => $canonical->id])
+            );
+        }
+
+        return [count($desired), true];
+    }
+
+    /**
+     * Charger box kanonik dari grup konektor iGreen + tarif provider-native
+     * per box (fee DC/AC sesuai grup). Snapshot iGreen tidak punya daya per
+     * plug (daya_kw null) — watt box null, pola E-Charge.
+     *
+     * @return list<array{charger: array<string, mixed>}>
+     */
+    private function buildDesiredIgreenChargers(IgreenPoint $point): array
+    {
+        $desired = [];
+
+        foreach ($this->chargerGroups($point->konektor) as $row) {
+            $dc = ! preg_match('/\b(ac|type\s*-?\s*[12])\b/i', (string) $row['nama']);
+            $desired[] = [
+                'charger' => [
+                    'source_charger_id' => null,
+                    'chargerbox_id' => null,
+                    'type_charge' => $row['type_charge'],
+                    'nama' => $row['nama'],
+                    'watt' => $row['daya_kw'] !== null
+                        ? rtrim(rtrim(number_format($row['daya_kw'], 1, '.', ''), '0'), '.').' kW'
+                        : ($row['type_charge'] !== null ? (self::TYPE_CHARGE_WATT[$row['type_charge']] ?? null) : null),
+                    'jumlah_charger' => 1,
+                    'jumlah_konektor' => $row['jumlah_konektor'],
+                    'icon' => null,
+                    'gambar' => null,
+                    'harga_pengisian' => null,
+                    'harga_layanan' => null,
+                    'tarif' => $this->tarifStasiunIgreen($point, $dc),
+                ],
+                'connectors' => [], // plug individual tidak di-tracking snapshot iGreen
+            ];
+        }
+
+        return $desired;
     }
 
     /**
