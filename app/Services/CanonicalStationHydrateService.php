@@ -15,6 +15,7 @@ use App\Models\PlnEsdmStationMatch;
 use App\Models\Provider;
 use App\Models\VoltronPoint;
 use App\Models\TerraChargePoint;
+use App\Models\EchargeIntlPoint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -55,8 +56,10 @@ class CanonicalStationHydrateService
 
     public const SOURCE_TERRA_CHARGE = 'terra_charge';
 
+    public const SOURCE_ECHARGE_INTL = 'echarge_intl';
+
     /** Sumber adaptor fetch yang di-serving (lihat SpkluServing::applyComposition). */
-    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE];
+    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL];
 
     /** BPS kode_provinsi → nama provinsi (title case, konsisten dgn data historis). */
     public const PROVINCE_BY_BPS_CODE = [
@@ -1398,6 +1401,72 @@ class CanonicalStationHydrateService
     }
 
     /**
+     * Hydrate stasiun E-Charge International (echarge_intl_points) ke
+     * charging_stations (source='echarge_intl'). Pola sama dgn
+     * hydrateFromTerraCharge.
+     *
+     * @return array{processed: int, created: int, updated: int, unchanged: int, skipped: int, chargers: int, pruned: int}
+     */
+    public function hydrateFromEchargeIntl(): array
+    {
+        $stats = ['processed' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'chargers' => 0, 'pruned' => 0];
+        $activeEchargeIds = [];
+
+        $points = EchargeIntlPoint::query()
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->orderBy('id')
+            ->get();
+
+        DB::connection('ev')->transaction(function () use ($points, &$stats, &$activeEchargeIds): void {
+            foreach ($points as $point) {
+                $stats['processed']++;
+
+                $data = $this->buildEchargeIntlStationData($point);
+                if ($data === null) {
+                    $stats['skipped']++;
+
+                    continue;
+                }
+
+                [$canonical, $masterChanged] = $this->upsertCanonicalStation(
+                    self::SOURCE_ECHARGE_INTL,
+                    $point->external_id,
+                    $data
+                );
+                $stats[$canonical->wasRecentlyCreated
+                    ? 'created'
+                    : ($masterChanged ? 'updated' : 'unchanged')]++;
+
+                [$chargersWritten, $chargersChanged] = $this->replaceEchargeChargersIfChanged($canonical, $point);
+                if ($chargersChanged) {
+                    $stats['chargers'] += $chargersWritten;
+                }
+
+                if ($chargersChanged && ! $canonical->wasRecentlyCreated) {
+                    $canonical->touch();
+                }
+
+                $activeEchargeIds[] = $point->external_id;
+            }
+        });
+
+        if ($points->isNotEmpty() && $activeEchargeIds === []) {
+            // Semua titik snapshot ada tapi SEMUA di-skip (tidak layak
+            // hydrate) → tanpa titik aktif. Prune di-skip agar snapshot
+            // yang tidak layak tidak menghapus SEMUA station source ini.
+            $stats['pruned'] = 0;
+        } else {
+            $stats['pruned'] = ChargingStation::query()
+                ->where('source', self::SOURCE_ECHARGE_INTL)
+                ->when($activeEchargeIds !== [], fn ($q) => $q->whereNotIn('source_station_id', $activeEchargeIds))
+                ->delete();
+        }
+
+        return $stats;
+    }
+
+    /**
      * Bangun data kanonik untuk satu titik Voltron. Return null bila tidak
      * layak di-serving (tanpa nama / tanpa konektor valid).
      */
@@ -1506,6 +1575,67 @@ class CanonicalStationHydrateService
             'harga_pengisian' => null,
             'harga_layanan' => null,
             'tarif' => $hargaStasiun,
+            'availability_level' => $this->computeAvailabilityLevel(
+                $counts['available'], 0, $counts['charging'], $totalKonektor
+            ),
+            'available_count' => $counts['available'],
+            'charging_count' => $counts['charging'],
+            'finishing_count' => 0,
+            'status_updated_at' => $point->diambil_pada,
+            'country_code' => 'ID',
+            'raw_payload' => $point->raw_payload ?? ['external_id' => $point->external_id],
+        ];
+    }
+
+    /**
+     * Bangun data kanonik untuk satu titik E-Charge International. Return null
+     * bila tidak layak di-serving (tanpa nama / tanpa konektor valid). Tarif
+     * provider-native dari blob echarge (elect_fee_idr + service_fee_idr,
+     * fee seragam per stasiun).
+     */
+    private function buildEchargeIntlStationData(EchargeIntlPoint $point): ?array
+    {
+        $namaLokasi = trim((string) $point->nama);
+        if ($namaLokasi === '') {
+            return null;
+        }
+
+        $rows = $this->chargerGroups($point->konektor);
+        $totalKonektor = (int) array_sum(array_map(fn ($row) => $row['jumlah_konektor'], $rows));
+        if ($totalKonektor === 0) {
+            return null;
+        }
+
+        $primaryType = $this->resolvePrimaryTypeCharge(
+            array_map(fn ($row) => $row['type_charge'], $rows)
+        );
+
+        $counts = $this->availabilityCounts($point->konektor);
+
+        [$providerId, $providerName] = $this->resolveVoltronProvider($point->operator);
+
+        return [
+            'nama_lokasi' => $namaLokasi,
+            'alamat' => $point->alamat,
+            'latitude' => $point->latitude,
+            'longitude' => $point->longitude,
+            'kode_provinsi' => null,
+            'provinsi' => $this->normalizeOcmRegion($point->provinsi),
+            'kabupaten_kota' => $this->normalizeOcmRegion($point->kota),
+            'kategori_tol' => null,
+            'kategori_lokasi' => null,
+            'toll_category' => $this->resolveTollCategory(null, $namaLokasi, $point->alamat),
+            'location_category' => $this->resolveLocationCategory(null, $namaLokasi, $point->alamat),
+            'type_charge' => $primaryType,
+            'watt' => $primaryType !== null ? (self::TYPE_CHARGE_WATT[$primaryType] ?? null) : null,
+            'total_charger' => count($rows),
+            'total_konektor' => $totalKonektor,
+            'nama_badan_usaha' => $point->operator,
+            'provider_id' => $providerId,
+            'provider_name' => $providerName,
+            'harga_pengisian' => null,
+            'harga_layanan' => null,
+            'tarif' => $this->tarifStasiunEcharge($point),
             'availability_level' => $this->computeAvailabilityLevel(
                 $counts['available'], 0, $counts['charging'], $totalKonektor
             ),
@@ -1717,6 +1847,98 @@ class CanonicalStationHydrateService
         }
 
         return $desired;
+    }
+
+    /**
+     * Replace child charger E-Charge HANYA bila berubah — pola
+     * replaceTerraChargersIfChanged. Identik → nol penulisan (idempoten).
+     *
+     * @return array{0: int, 1: bool}
+     */
+    private function replaceEchargeChargersIfChanged(ChargingStation $canonical, EchargeIntlPoint $point): array
+    {
+        $desired = $this->buildDesiredEchargeChargers($point);
+
+        if ($this->buildExistingChargerSnapshot($canonical) == $desired) {
+            return [count($desired), false];
+        }
+
+        $canonical->chargers()->delete();
+
+        foreach ($desired as $row) {
+            ChargingStationCharger::create(
+                array_merge($row['charger'], ['station_id' => $canonical->id])
+            );
+        }
+
+        return [count($desired), true];
+    }
+
+    /**
+     * Charger box kanonik dari grup konektor E-Charge + tarif provider-native.
+     * Snapshot E-Charge tidak punya daya per plug (daya_kw null) — watt box
+     * null, tarif fee seragam stasiun ditempel ke tiap box.
+     *
+     * @return list<array{charger: array<string, mixed>}>
+     */
+    private function buildDesiredEchargeChargers(EchargeIntlPoint $point): array
+    {
+        $desired = [];
+        $tarif = $this->tarifStasiunEcharge($point);
+
+        foreach ($this->chargerGroups($point->konektor) as $row) {
+            $desired[] = [
+                'charger' => [
+                    'source_charger_id' => null,
+                    'chargerbox_id' => null,
+                    'type_charge' => $row['type_charge'],
+                    'nama' => $row['nama'],
+                    'watt' => $row['daya_kw'] !== null
+                        ? rtrim(rtrim(number_format($row['daya_kw'], 1, '.', ''), '0'), '.').' kW'
+                        : ($row['type_charge'] !== null ? (self::TYPE_CHARGE_WATT[$row['type_charge']] ?? null) : null),
+                    'jumlah_charger' => 1,
+                    'jumlah_konektor' => $row['jumlah_konektor'],
+                    'icon' => null,
+                    'gambar' => null,
+                    'harga_pengisian' => null,
+                    'harga_layanan' => null,
+                    'tarif' => $tarif,
+                ],
+                'connectors' => [], // plug individual tidak di-tracking snapshot E-Charge
+            ];
+        }
+
+        return $desired;
+    }
+
+    /**
+     * Tarif stasiun E-Charge (provider-native): elect_fee_idr = tarif listrik
+     * per kWh, service_fee_idr = biaya layanan — fee seragam untuk seluruh
+     * plug di stasiun (satu pasang fee per stasiun di API E-Charge). Bentuk
+     * tarif mengikuti pola Terra: harga_per_kwh + breakdown.service_fee.
+     */
+    private function tarifStasiunEcharge(EchargeIntlPoint $point): ?array
+    {
+        $blob = is_array($point->raw_payload['echarge'] ?? null)
+            ? $point->raw_payload['echarge'] : [];
+
+        $electFee = is_numeric($blob['elect_fee_idr'] ?? null) ? (float) $blob['elect_fee_idr'] : null;
+        $serviceFee = is_numeric($blob['service_fee_idr'] ?? null) ? (float) $blob['service_fee_idr'] : null;
+
+        if ($electFee === null && $serviceFee === null) {
+            return null;
+        }
+
+        $tarif = [
+            'harga_per_kwh' => $electFee,
+            'currency' => 'Rp',
+        ];
+
+        if ($serviceFee !== null) {
+            $tarif['breakdown'] = ['service_fee' => $serviceFee];
+        }
+
+        return $tarif;
     }
 
     /**
