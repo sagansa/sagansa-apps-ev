@@ -11,6 +11,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Ingest machine-to-machine — pipeline runner (Mac, APScheduler) meng-upload
  * snapshot fetch Voltron yang sudah lolos gate validate.py ke backend.
+ * Endpoint yang sama juga melayani Terra Charge via storeTerraCharge
+ * (POST /api/v1/internal/spklu/terra-charge-import).
  *
  * Auth: bearer SPKLU_INGEST_TOKEN (env, constant-time compare) — pola
  * preceden SPKLU_COORD_SECRET; bukan Sanctum karena tanpa konteks user.
@@ -61,6 +63,7 @@ class InternalSpkluIngestController extends Controller
             'hydrate' => $summary['hydrate'],
         ]);
     }
+
     public function storeTerraCharge(Request $request, TerraChargeSyncService $service): JsonResponse
     {
         if (($gagal = $this->autorisasi($request)) !== null) {

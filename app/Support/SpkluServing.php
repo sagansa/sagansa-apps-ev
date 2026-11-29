@@ -22,8 +22,8 @@ class SpkluServing
      * Komposisi kanonik yang di-serving mobile:
      *   sumber utama (config spklu.serving_source, default pln) MINUS slice
      *   prefix master yang di-override data fetch provider (config
-     *   spklu.pln_slice_prefixes, mis. "(VOLTRON)"), PLUS stasiun hasil
-     *   adaptor fetch (source='voltron' dst.).
+     *   spklu.pln_slice_prefixes, mis. "(VOLTRON)", "(TERRA CHARGE)"),
+     *   PLUS stasiun hasil adaptor fetch (source='voltron' dst.).
      */
     public static function applyComposition(Builder $query): Builder
     {
