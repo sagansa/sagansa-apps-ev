@@ -239,4 +239,91 @@ class TerraChargeHydrateCanonicalTest extends TestCase
         $this->assertSame('Terra Charge', $station->provider_name);
         $this->assertNotNull(Provider::where('name', 'Terra Charge')->first());
     }
+
+    public function test_tarif_breakdown_per_device_tidak_tercampur(): void
+    {
+        // Dua charger box masing-masing cocok dgn blob chargers[] device
+        // berbeda; harga keyed by device_id → breakdown tiap box harus milik
+        // device-nya sendiri (bukan breakdown "pertama yang ada service_fee").
+        $this->seedTitik('terra-charge-29', [
+            'konektor' => [
+                ['nama' => 'TYPE2', 'daya_kw' => 22.5, 'jumlah' => 1, 'status' => 'Available'],
+                ['nama' => 'CCS2', 'daya_kw' => 60.0, 'jumlah' => 1, 'status' => 'Available'],
+            ],
+            'raw_payload' => [
+                'external_id' => 'terra-charge-29',
+                'terra_charge' => [
+                    'chargers' => [
+                        [
+                            'device_id' => 'DEV-A',
+                            'connectors' => [
+                                [
+                                    'port_type' => 'TYPE 2',
+                                    'max_power' => '22.50',
+                                    'price' => 2475.0,
+                                    'per_unit' => 1000,
+                                    'calculate_on' => 'Energy',
+                                    'currency' => 'Rp',
+                                ],
+                            ],
+                        ],
+                        [
+                            'device_id' => 'DEV-B',
+                            'connectors' => [
+                                [
+                                    'port_type' => 'CCS 2',
+                                    'max_power' => '60.00',
+                                    'price' => 2775.0,
+                                    'per_unit' => 1000,
+                                    'calculate_on' => 'Energy',
+                                    'currency' => 'Rp',
+                                ],
+                            ],
+                        ],
+                    ],
+                    'harga' => [
+                        'DEV-A' => ['service_fee' => 1000, 'tax' => 11.0],
+                        'DEV-B' => ['service_fee' => 55500, 'tax' => 11.0],
+                    ],
+                ],
+            ],
+        ]);
+
+        app(CanonicalStationHydrateService::class)->hydrateFromTerraCharge();
+
+        $station = ChargingStation::where('source_station_id', 'terra-charge-29')->first();
+        $this->assertNotNull($station);
+
+        $tarifA = ChargingStationCharger::where('station_id', $station->id)
+            ->where('nama', 'TYPE2')->first()->tarif;
+        $this->assertEquals(2475.0, $tarifA['harga_per_kwh']);
+        $this->assertSame(1000, $tarifA['breakdown']['service_fee']);
+
+        $tarifB = ChargingStationCharger::where('station_id', $station->id)
+            ->where('nama', 'CCS2')->first()->tarif;
+        $this->assertEquals(2775.0, $tarifB['harga_per_kwh']);
+        $this->assertSame(55500, $tarifB['breakdown']['service_fee']);
+    }
+
+    public function test_prune_dilewati_bila_semua_titik_diskip(): void
+    {
+        // Semua titik snapshot di-skip (nama kosong) → tidak ada titik aktif:
+        // guard prune wipe-all harus menahan diri, station lama tetap ada.
+        ChargingStation::create([
+            'source' => 'terra_charge',
+            'source_station_id' => 'terra-charge-lama',
+            'nama_lokasi' => 'Terra Titik Lama',
+        ]);
+
+        $this->seedTitik('terra-charge-30', ['nama' => '']);
+
+        $stats = app(CanonicalStationHydrateService::class)->hydrateFromTerraCharge();
+
+        $this->assertSame(1, $stats['processed']);
+        $this->assertSame(1, $stats['skipped']);
+        $this->assertSame(0, $stats['pruned']);
+        $this->assertNotNull(
+            ChargingStation::where('source_station_id', 'terra-charge-lama')->first()
+        );
+    }
 }

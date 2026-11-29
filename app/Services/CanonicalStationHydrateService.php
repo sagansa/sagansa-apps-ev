@@ -1317,10 +1317,17 @@ class CanonicalStationHydrateService
             }
         });
 
-        $stats['pruned'] = ChargingStation::query()
-            ->where('source', self::SOURCE_VOLTRON)
-            ->when($activeVoltronIds !== [], fn ($q) => $q->whereNotIn('source_station_id', $activeVoltronIds))
-            ->delete();
+        if ($points->isNotEmpty() && $activeVoltronIds === []) {
+            // Semua titik snapshot ada tapi SEMUA di-skip (tidak layak
+            // hydrate) → tanpa titik aktif. Prune di-skip agar snapshot
+            // yang tidak layak tidak menghapus SEMUA station source ini.
+            $stats['pruned'] = 0;
+        } else {
+            $stats['pruned'] = ChargingStation::query()
+                ->where('source', self::SOURCE_VOLTRON)
+                ->when($activeVoltronIds !== [], fn ($q) => $q->whereNotIn('source_station_id', $activeVoltronIds))
+                ->delete();
+        }
 
         return $stats;
     }
@@ -1375,10 +1382,17 @@ class CanonicalStationHydrateService
             }
         });
 
-        $stats['pruned'] = ChargingStation::query()
-            ->where('source', self::SOURCE_TERRA_CHARGE)
-            ->when($activeTerraIds !== [], fn ($q) => $q->whereNotIn('source_station_id', $activeTerraIds))
-            ->delete();
+        if ($points->isNotEmpty() && $activeTerraIds === []) {
+            // Semua titik snapshot ada tapi SEMUA di-skip (tidak layak
+            // hydrate) → tanpa titik aktif. Prune di-skip agar snapshot
+            // yang tidak layak tidak menghapus SEMUA station source ini.
+            $stats['pruned'] = 0;
+        } else {
+            $stats['pruned'] = ChargingStation::query()
+                ->where('source', self::SOURCE_TERRA_CHARGE)
+                ->when($activeTerraIds !== [], fn ($q) => $q->whereNotIn('source_station_id', $activeTerraIds))
+                ->delete();
+        }
 
         return $stats;
     }
@@ -1708,21 +1722,21 @@ class CanonicalStationHydrateService
     /**
      * Tarif charger box Terra (provider-native): harga per kWh dari konektor
      * live pertama yang cocok (port_type + daya) di blob chargers[], diperkaya
-     * breakdown price-details per device bila snapshot punya.
+     * breakdown price-details milik device yang sama (harga keyed by
+     * device_id) — fallback breakdown pertama yang punya service_fee.
      */
     private function tarifChargerTerra(array $row, array $blob, array $hargaPerDevice): ?array
     {
         $konektorCocok = null;
+        $deviceId = null;
         foreach ((array) ($blob['chargers'] ?? []) as $charger) {
             foreach ((array) ($charger['connectors'] ?? []) as $kon) {
                 if (! is_array($kon)) {
                     continue;
                 }
-                $port = strtolower(trim((string) ($kon['port_type'] ?? '')));
-                $daya = is_numeric($kon['max_power'] ?? null) ? (float) $kon['max_power'] : null;
-                if ($port === strtolower($row['nama']) && $daya !== null
-                    && (string) $daya === (string) $row['daya_kw']) {
+                if ($this->konektorTerraCocok($kon, $row)) {
                     $konektorCocok = $kon;
+                    $deviceId = $charger['device_id'] ?? null;
 
                     break 2;
                 }
@@ -1740,15 +1754,50 @@ class CanonicalStationHydrateService
             'currency' => $konektorCocok['currency'] ?? 'Rp',
         ];
 
-        foreach ($hargaPerDevice as $breakdown) {
-            if (is_array($breakdown) && isset($breakdown['service_fee'])) {
-                $tarif['breakdown'] = $breakdown;
+        $breakdown = $hargaPerDevice[$deviceId] ?? null;
+        if (! is_array($breakdown) || ! isset($breakdown['service_fee'])) {
+            // Fallback: harga-keys tidak persis = device_id set — pakai
+            // breakdown pertama yang punya service_fee.
+            $breakdown = null;
+            foreach ($hargaPerDevice as $kandidat) {
+                if (is_array($kandidat) && isset($kandidat['service_fee'])) {
+                    $breakdown = $kandidat;
 
-                break;
+                    break;
+                }
             }
         }
 
+        if ($breakdown !== null) {
+            $tarif['breakdown'] = $breakdown;
+        }
+
         return $tarif;
+    }
+
+    /**
+     * Cocokkan konektor blob chargers[] dengan baris chargerGroups.
+     * Nama port dinormalisasi (buang non-alfanumerik + lowercase →
+     * 'CCS 2' == 'CCS2') dan daya dibandingkan numerik dengan toleransi
+     * 0.05 kW ('22.50' == 22.5) — agar format rapuh tidak membuat tarif
+     * null diam-diam. Daya non-numerik hanya cocok bila keduanya non-numerik.
+     */
+    private function konektorTerraCocok(array $kon, array $row): bool
+    {
+        $port = preg_replace('/[^a-z0-9]/', '', strtolower(trim((string) ($kon['port_type'] ?? ''))));
+        $nama = preg_replace('/[^a-z0-9]/', '', strtolower(trim((string) ($row['nama'] ?? ''))));
+        if ($port === '' || $port !== $nama) {
+            return false;
+        }
+
+        $daya = is_numeric($kon['max_power'] ?? null) ? (float) $kon['max_power'] : null;
+        $dayaKw = is_numeric($row['daya_kw'] ?? null) ? (float) $row['daya_kw'] : null;
+
+        if ($daya !== null && $dayaKw !== null) {
+            return abs($daya - $dayaKw) < 0.05;
+        }
+
+        return $daya === null && $dayaKw === null;
     }
 
     /**
