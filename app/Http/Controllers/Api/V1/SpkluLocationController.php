@@ -97,6 +97,13 @@ class SpkluLocationController extends Controller
         $perPage = $request->integer('per_page', 50);
         $page = $request->integer('page', 1);
 
+        // Tiebreaker paginasi stabil: tanpa ORDER BY eksplisit (jalur tanpa
+        // lat/lng/radius), urutan baris LIMIT/OFFSET bisa berubah di antara
+        // request halaman → satu baris muncul di dua halaman (drift) → klien
+        // mengakumulasi duplikat (crash iOS "Duplicate values for key",
+        // 2026-11-30). ORDER BY id menjamin tiap halaman deterministik.
+        $query->orderBy('id');
+
         $locations = $query->paginate($perPage, ['*'], 'page', $page);
 
         return SpkluLocationResource::collection($locations)
