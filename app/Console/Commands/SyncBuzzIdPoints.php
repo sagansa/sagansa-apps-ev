@@ -9,7 +9,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Ingest snapshot fetch Buzz ID → buzz_id_points + hydrate kanonik
  * (source='buzz_id'). Jalur CLI manual — jalur otomatis memakai endpoint
- * /api/v1/internal/spklu/voltron-import yang memanggil service yang sama.
+ * /api/v1/internal/spklu/buzz-id-import (storeBuzzId) yang memanggil
+ * BuzzIdSyncService yang sama.
  *
  * Replace-semantics: titik yang hilang dari snapshot dihapus; sanity gate
  * 80% menolak penurunan drastis (lihat spec ingest Voltron).
