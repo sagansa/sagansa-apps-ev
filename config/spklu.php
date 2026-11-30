@@ -40,6 +40,9 @@ return [
     // Sanity gate import INVI (pola voltron_gate_ratio).
     'invi_gate_ratio' => 0.8,
 
+    // Sanity gate import Buzz ID (pola voltron_gate_ratio).
+    'buzz_id_gate_ratio' => 0.8,
+
     // Prefix nama_lokasi di master PLN yang di-override data fetch provider —
     // di-exclude dari serving saat adaptor kanonik provider-nya aktif.
     'pln_slice_prefixes' => ['(VOLTRON)', '(TERRA CHARGE)', '(iGreen+)', '(iGreen +)'],
