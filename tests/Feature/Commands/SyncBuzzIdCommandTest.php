@@ -7,6 +7,7 @@ use App\Models\ChargingStation;
 use App\Services\BuzzIdSyncService;
 use App\Support\SpkluServing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
 class SyncBuzzIdCommandTest extends TestCase
@@ -104,5 +105,41 @@ class SyncBuzzIdCommandTest extends TestCase
         $ulang = $service->hydrate();
         $this->assertSame(1, $ulang['unchanged']);
         $this->assertSame(0, $ulang['pruned']);
+    }
+
+    public function test_command_import_dan_hydrate_dari_file(): void
+    {
+        $file = sys_get_temp_dir().'/buzz_sync_test_'.uniqid().'.json';
+        File::put($file, json_encode([
+            'metadata' => ['diambil_pada' => '2026-11-30T01:00:00Z', 'jumlah' => 1],
+            'points' => [[
+                'source' => 'buzz', 'external_id' => 4,
+                'nama' => 'Kencana Tower', 'lat' => -6.2, 'lng' => 106.8,
+                'operator' => 'Buzz ID', 'status' => null, 'jumlah_poin' => 2,
+                'konektor' => [['nama' => 'DC', 'daya_kw' => 20.0, 'jumlah' => 2, 'status' => null]],
+                'buzz' => ['evses' => [['id' => '141', 'status' => 'available'], ['id' => '142', 'status' => 'available']]],
+            ]],
+        ]));
+
+        $this->artisan('spklu:sync-buzz-id', ['file' => $file])
+            ->assertExitCode(0);
+
+        $this->assertSame(1, BuzzIdPoint::count());
+        $this->assertSame(1, ChargingStation::where('source', 'buzz_id')->count());
+
+        File::delete($file);
+    }
+
+    public function test_payload_invalid_exit_1(): void
+    {
+        $file = sys_get_temp_dir().'/buzz_sync_test_'.uniqid().'.json';
+        File::put($file, json_encode(['metadata' => []]));
+
+        $this->artisan('spklu:sync-buzz-id', ['file' => $file])
+            ->assertExitCode(1);
+
+        $this->assertSame(0, BuzzIdPoint::count());
+
+        File::delete($file);
     }
 }
