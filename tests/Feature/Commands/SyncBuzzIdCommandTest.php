@@ -3,7 +3,9 @@
 namespace Tests\Feature\Commands;
 
 use App\Models\BuzzIdPoint;
+use App\Models\ChargingStation;
 use App\Services\BuzzIdSyncService;
+use App\Support\SpkluServing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -63,5 +65,44 @@ class SyncBuzzIdCommandTest extends TestCase
 
         $this->expectException(\Illuminate\Validation\ValidationException::class);
         $service->import($titik(1)); // 1 < 80% × 10
+    }
+
+    public function test_hydrate_kanonik_provider_tarif_availability(): void
+    {
+        $service = app(BuzzIdSyncService::class);
+        $service->import(['metadata' => ['diambil_pada' => '2026-11-30T01:00:00Z'], 'points' => [[
+            'external_id' => 9, 'nama' => 'Atria @Sudirman', 'lat' => -6.225, 'lng' => 106.81,
+            'alamat' => 'Jl. Sudirman', 'kota' => 'Jakarta Selatan', 'provinsi' => 'DKI Jakarta',
+            'operator' => 'Buzz ID', 'status' => null, 'jumlah_poin' => 2,
+            'konektor' => [['nama' => 'DC', 'daya_kw' => 20.0, 'jumlah' => 2, 'status' => null]],
+            'buzz' => [
+                'evses' => [
+                    ['id' => '21', 'status' => 'available'],
+                    ['id' => '22', 'status' => 'charging'],
+                    ['id' => '23', 'status' => 'finishing'],
+                    ['id' => '24', 'status' => 'preparing'],
+                ],
+                'tarif' => [['id_tarif' => '31', 'day_idr' => 2862.0, 'night_idr' => 2862.0, 'mata_uang' => 'IDR', 'periode_menit' => 1, 'grace_menit' => null]],
+            ],
+        ]]]);
+
+        $stats = $service->hydrate();
+
+        $this->assertSame(1, $stats['created']);
+        $station = ChargingStation::where('source', 'buzz_id')->sole();
+        $this->assertSame('Buzz ID', $station->provider?->name);
+        $this->assertSame(2, $station->available_count);
+        $this->assertSame(1, $station->charging_count);
+        $this->assertSame(1, $station->finishing_count);
+        $this->assertSame(2, $station->total_konektor);
+        $this->assertNotNull($station->tarif); // tarif provider-native masuk
+
+        // Masuk komposisi serving mobile (SOURCES_FETCH).
+        $this->assertSame(1, SpkluServing::baseQuery()->where('source', 'buzz_id')->count());
+
+        // Idempoten: hydrate ulang tanpa perubahan → unchanged, tanpa duplikat.
+        $ulang = $service->hydrate();
+        $this->assertSame(1, $ulang['unchanged']);
+        $this->assertSame(0, $ulang['pruned']);
     }
 }

@@ -101,4 +101,16 @@ class BuzzIdSyncService
 
         return $stats;
     }
+
+    /** Delegasi hydrate ke kanonik — dipisah agar test import tanpa hydrate. */
+    public function hydrate(): array
+    {
+        return $this->hydrateService->hydrateFromBuzzId();
+    }
+
+    /** Satu chain untuk command & endpoint: import → hydrate. */
+    public function sync(array $snapshot): array
+    {
+        return ['import' => $this->import($snapshot), 'hydrate' => $this->hydrate()];
+    }
 }

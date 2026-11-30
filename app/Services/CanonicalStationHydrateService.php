@@ -18,6 +18,7 @@ use App\Models\TerraChargePoint;
 use App\Models\EchargeIntlPoint;
 use App\Models\IgreenPoint;
 use App\Models\InviPoint;
+use App\Models\BuzzIdPoint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -64,8 +65,10 @@ class CanonicalStationHydrateService
 
     public const SOURCE_INVI = 'invi';
 
+    public const SOURCE_BUZZ_ID = 'buzz_id';
+
     /** Sumber adaptor fetch yang di-serving (lihat SpkluServing::applyComposition). */
-    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_INVI];
+    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_INVI, self::SOURCE_BUZZ_ID];
 
     /** BPS kode_provinsi → nama provinsi (title case, konsisten dgn data historis). */
     public const PROVINCE_BY_BPS_CODE = [
@@ -1268,6 +1271,70 @@ class CanonicalStationHydrateService
             ->delete();
     }
 
+    /**
+     * Hydrate titik Buzz ID (buzz_id_points) ke charging_stations
+     * (source='buzz_id'). Pola sama dgn hydrateFromEchargeIntl.
+     *
+     * @return array{processed: int, created: int, updated: int, unchanged: int, skipped: int, chargers: int, pruned: int}
+     */
+    public function hydrateFromBuzzId(): array
+    {
+        $stats = ['processed' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'chargers' => 0, 'pruned' => 0];
+        $activeBuzzIds = [];
+
+        $points = BuzzIdPoint::query()
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->orderBy('id')
+            ->get();
+
+        DB::connection('ev')->transaction(function () use ($points, &$stats, &$activeBuzzIds): void {
+            foreach ($points as $point) {
+                $stats['processed']++;
+
+                $data = $this->buildBuzzIdStationData($point);
+                if ($data === null) {
+                    $stats['skipped']++;
+
+                    continue;
+                }
+
+                [$canonical, $masterChanged] = $this->upsertCanonicalStation(
+                    self::SOURCE_BUZZ_ID,
+                    $point->external_id,
+                    $data
+                );
+                $stats[$canonical->wasRecentlyCreated
+                    ? 'created'
+                    : ($masterChanged ? 'updated' : 'unchanged')]++;
+
+                [$chargersWritten, $chargersChanged] = $this->replaceBuzzChargersIfChanged($canonical, $point);
+                if ($chargersChanged) {
+                    $stats['chargers'] += $chargersWritten;
+                }
+
+                if ($chargersChanged && ! $canonical->wasRecentlyCreated) {
+                    $canonical->touch();
+                }
+
+                $activeBuzzIds[] = $point->external_id;
+            }
+        });
+
+        if ($points->isNotEmpty() && $activeBuzzIds === []) {
+            // Semua titik snapshot ada tapi SEMUA di-skip → tanpa titik aktif.
+            // Prune di-skip agar snapshot tidak layak tidak menghapus SEMUA station source ini.
+            $stats['pruned'] = 0;
+        } else {
+            $stats['pruned'] = ChargingStation::query()
+                ->where('source', self::SOURCE_BUZZ_ID)
+                ->when($activeBuzzIds !== [], fn ($q) => $q->whereNotIn('source_station_id', $activeBuzzIds))
+                ->delete();
+        }
+
+        return $stats;
+    }
+
     // ─── Voltron (voltron_points) ───────────────────────────────────────────
 
     /**
@@ -1599,6 +1666,167 @@ class CanonicalStationHydrateService
         }
 
         return $stats;
+    }
+
+    /**
+     * Bangun data kanonik untuk satu titik Buzz ID. Return null bila tidak
+     * layak di-serving (tanpa nama / tanpa konektor valid). Tarif provider-
+     * native (buzz.tarif, pola terra_charge); availability dari status EVSE
+     * buzz.evses (fallback konektor snapshot bila evses kosong).
+     */
+    private function buildBuzzIdStationData(BuzzIdPoint $point): ?array
+    {
+        $namaLokasi = trim((string) $point->nama);
+        if ($namaLokasi === '') {
+            return null;
+        }
+
+        $rows = $this->chargerGroups($point->konektor);
+        $totalKonektor = (int) array_sum(array_map(fn ($row) => $row['jumlah_konektor'], $rows));
+        if ($totalKonektor === 0) {
+            return null;
+        }
+
+        $primaryType = $this->resolvePrimaryTypeCharge(
+            array_map(fn ($row) => $row['type_charge'], $rows)
+        );
+
+        $buzz = is_array($point->raw_payload['buzz'] ?? null) ? $point->raw_payload['buzz'] : [];
+        $counts = $this->buzzEvseCounts($buzz['evses'] ?? null)
+            ?? array_merge($this->availabilityCounts($point->konektor), ['finishing' => 0]);
+
+        [$providerId, $providerName] = $this->resolveVoltronProvider($point->operator);
+
+        return [
+            'nama_lokasi' => $namaLokasi,
+            'alamat' => $point->alamat,
+            'latitude' => $point->latitude,
+            'longitude' => $point->longitude,
+            'kode_provinsi' => null, // Buzz tidak menyediakan kode BPS
+            'provinsi' => $this->normalizeOcmRegion($point->provinsi),
+            'kabupaten_kota' => $this->normalizeOcmRegion($point->kota),
+            'kategori_tol' => null,
+            'kategori_lokasi' => null,
+            'toll_category' => $this->resolveTollCategory(null, $namaLokasi, $point->alamat),
+            'location_category' => $this->resolveLocationCategory(null, $namaLokasi, $point->alamat),
+            'type_charge' => $primaryType,
+            'watt' => $primaryType !== null ? (self::TYPE_CHARGE_WATT[$primaryType] ?? null) : null,
+            'total_charger' => count($rows),
+            'total_konektor' => $totalKonektor,
+            'nama_badan_usaha' => $point->operator,
+            'provider_id' => $providerId,
+            'provider_name' => $providerName,
+            'harga_pengisian' => null, // Buzz menyediakan tarif provider-native di bawah
+            'harga_layanan' => null,
+            'tarif' => is_array($buzz['tarif'] ?? null) ? $buzz['tarif'] : null,
+            'availability_level' => $this->computeAvailabilityLevel(
+                $counts['available'], $counts['finishing'], $counts['charging'], $totalKonektor
+            ),
+            'available_count' => $counts['available'],
+            'charging_count' => $counts['charging'],
+            'finishing_count' => $counts['finishing'],
+            'status_updated_at' => $point->diambil_pada, // waktu snapshot, bukan live
+            'country_code' => 'ID',
+            'raw_payload' => $point->raw_payload ?? ['external_id' => $point->external_id],
+        ];
+    }
+
+    /**
+     * Hitung jumlah EVSE Buzz per status — snapshot punya status per-EVSE
+     * (available/preparing/charging/finishing/suspendedEV). preparing dihitung
+     * available (slot segera terpakai); status lain hanya masuk total. Return
+     * null bila snapshot tak punya daftar evses → pemanggil fallback ke
+     * konektor.
+     *
+     * @return array{available: int, charging: int, finishing: int}|null
+     */
+    private function buzzEvseCounts($evses): ?array
+    {
+        if (! is_array($evses)) {
+            return null;
+        }
+
+        $available = 0;
+        $charging = 0;
+        $finishing = 0;
+        $ada = false;
+
+        foreach ($evses as $evse) {
+            if (! is_array($evse)) {
+                continue;
+            }
+            $ada = true;
+            $status = strtolower(trim((string) ($evse['status'] ?? '')));
+
+            if ($status === 'available' || $status === 'preparing') {
+                $available++;
+            } elseif ($status === 'charging') {
+                $charging++;
+            } elseif ($status === 'finishing') {
+                $finishing++;
+            }
+        }
+
+        return $ada ? ['available' => $available, 'charging' => $charging, 'finishing' => $finishing] : null;
+    }
+
+    /**
+     * Replace child charger Buzz ID HANYA bila berbeda — pola
+     * replaceVoltronChargersIfChanged. Identik → nol penulisan (idempoten).
+     *
+     * @return array{0: int, 1: bool}
+     */
+    private function replaceBuzzChargersIfChanged(ChargingStation $canonical, BuzzIdPoint $point): array
+    {
+        $desired = $this->buildDesiredBuzzChargers($point);
+
+        if ($this->buildExistingChargerSnapshot($canonical) == $desired) {
+            return [count($desired), false];
+        }
+
+        $canonical->chargers()->delete();
+
+        foreach ($desired as $row) {
+            ChargingStationCharger::create(
+                array_merge($row['charger'], ['station_id' => $canonical->id])
+            );
+        }
+
+        return [count($desired), true];
+    }
+
+    /**
+     * Charger box kanonik dari grup konektor Buzz ID — pola
+     * buildDesiredVoltronChargers: daya aktual lebih akurat daripada label tier.
+     *
+     * @return list<array{charger: array<string, mixed>, connectors: list<mixed>}>
+     */
+    private function buildDesiredBuzzChargers(BuzzIdPoint $point): array
+    {
+        $desired = [];
+
+        foreach ($this->chargerGroups($point->konektor) as $row) {
+            $desired[] = [
+                'charger' => [
+                    'source_charger_id' => null,
+                    'chargerbox_id' => null,
+                    'type_charge' => $row['type_charge'],
+                    'nama' => $row['nama'],
+                    'watt' => $row['daya_kw'] !== null
+                        ? rtrim(rtrim(number_format($row['daya_kw'], 1, '.', ''), '0'), '.').' kW'
+                        : ($row['type_charge'] !== null ? (self::TYPE_CHARGE_WATT[$row['type_charge']] ?? null) : null),
+                    'jumlah_charger' => 1,
+                    'jumlah_konektor' => $row['jumlah_konektor'],
+                    'icon' => null,
+                    'gambar' => null,
+                    'harga_pengisian' => null,
+                    'harga_layanan' => null,
+                ],
+                'connectors' => [], // plug individual tidak di-tracking snapshot Buzz
+            ];
+        }
+
+        return $desired;
     }
 
     /**
