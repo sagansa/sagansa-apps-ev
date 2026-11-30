@@ -91,7 +91,7 @@ class SyncBuzzIdCommandTest extends TestCase
         $this->assertSame(1, $stats['created']);
         $station = ChargingStation::where('source', 'buzz_id')->sole();
         $this->assertSame('Buzz ID', $station->provider?->name);
-        $this->assertSame(2, $station->available_count);
+        $this->assertSame(1, $station->available_count);
         $this->assertSame(1, $station->charging_count);
         $this->assertSame(1, $station->finishing_count);
         $this->assertSame(2, $station->total_konektor);

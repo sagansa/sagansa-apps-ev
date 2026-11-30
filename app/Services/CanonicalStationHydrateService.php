@@ -1733,10 +1733,9 @@ class CanonicalStationHydrateService
 
     /**
      * Hitung jumlah EVSE Buzz per status — snapshot punya status per-EVSE
-     * (available/preparing/charging/finishing/suspendedEV). preparing dihitung
-     * available (slot segera terpakai); status lain hanya masuk total. Return
-     * null bila snapshot tak punya daftar evses → pemanggil fallback ke
-     * konektor.
+     * (available/preparing/charging/finishing/suspendedEV). Status lain hanya
+     * masuk total. Return null bila snapshot tak punya daftar evses →
+     * pemanggil fallback ke konektor.
      *
      * @return array{available: int, charging: int, finishing: int}|null
      */
@@ -1758,7 +1757,7 @@ class CanonicalStationHydrateService
             $ada = true;
             $status = strtolower(trim((string) ($evse['status'] ?? '')));
 
-            if ($status === 'available' || $status === 'preparing') {
+            if ($status === 'available') {
                 $available++;
             } elseif ($status === 'charging') {
                 $charging++;
