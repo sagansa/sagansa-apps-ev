@@ -10,12 +10,14 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Komposisi serving + GATE PER PROVIDER (REVISI 2026-12-01): baris source
- * pln_splu + fetch hanya dilayani bila provider_name-nya ada di
- * operator_data_disetujui. Master legacy source='pln' exempt dari gate.
- * Belum ada provider disetujui → pln_splu + fetch disembunyikan seluruhnya
- * (curation-first). Kembaran pln_splu ter-match ke operator ter-approve
- * tetap di-exclude (dedup, baris fetch menang).
+ * Komposisi serving + GATE PER PROVIDER (R3 / REVISI R1b 2026-12-01): gate
+ * HANYA menyaring baris source='pln_splu' — dilayani ⟺ provider_name-nya
+ * ada di operator_data_disetujui. Data fetch native (voltron dst.) adalah
+ * pipeline terpercaya → SELALU dilayani tanpa syarat; master legacy
+ * source='pln' juga exempt. Belum ada provider disetujui → seluruh
+ * pln_splu disembunyikan (curation-first pln-splu), fetch + master tetap
+ * tersaji. Kembaran pln_splu ter-match ke operator ter-approve tetap
+ * di-exclude (dedup, baris fetch menang).
  */
 class SpkluServingCompositionTest extends TestCase
 {
@@ -137,38 +139,65 @@ class SpkluServingCompositionTest extends TestCase
         $this->assertContains('esdm', SpkluServing::baseQuery()->pluck('source')->all());
     }
 
-    // ─── Gate per provider (REVISI 2026-12-01) ──────────────────────────────
+    // ─── Gate per provider (R3 / REVISI R1b — gate hanya pln_splu) ─────────
 
-    public function test_provider_belum_disetujui_pln_splu_dan_fetch_disembunyikan(): void
+    public function test_gate_tertutup_hanya_menyembunyikan_pln_splu(): void
     {
-        // Belum ada operator disetujui → curation-first: pln_splu + fetch
-        // hilang seluruhnya, hanya master legacy yang tersisa (mode 'pln').
+        // Belum ada operator disetujui → curation-first HANYA utk pln_splu:
+        // semua baris pln_splu hilang, tetapi baris fetch native (pipeline
+        // terpercaya) SELALU dilayani — master legacy 'pln' juga tetap.
         $pln = $this->station('pln', 'SPKLU PLN UID Jakarta');
         $this->station('pln_splu', 'Titik SPLU', ['source_station_id' => '55100', 'provider_name' => 'Starvo']);
-        $this->station('voltron', 'BYD Haka Auto', ['source_station_id' => '500138', 'provider_name' => 'Voltron']);
+        $voltron = $this->station('voltron', 'BYD Haka Auto', ['source_station_id' => '500138', 'provider_name' => 'Voltron']);
 
         $baris = SpkluServing::baseQuery()->get();
 
-        $this->assertEqualsCanonicalizing([$pln->id], $baris->pluck('id')->all());
+        $this->assertEqualsCanonicalizing([$pln->id, $voltron->id], $baris->pluck('id')->all());
     }
 
-    public function test_mode_flip_belum_disetujui_titik_pln_splu_juga_disembunyikan(): void
+    public function test_provider_tak_disetujui_pln_splu_tersembunyi_fetchnya_tetap(): void
+    {
+        // Gate per provider HANYA menyaring baris pln_splu: Starvo belum
+        // di-approve → titik pln_splu-nya hilang, TETAPI baris fetch native
+        // Starvo (igreen) tetap dilayani tanpa syarat.
+        config(['spklu.serving_source' => 'pln_splu']);
+        $this->setujui('HVT');
+        $this->station('pln_splu', 'Starvo Melawai', ['source_station_id' => '55201', 'provider_name' => 'Starvo']);
+        $fetchStarvo = $this->station('igreen', 'Starvo Bintaro', [
+            'source_station_id' => 'ig-301', 'provider_name' => 'Starvo',
+        ]);
+
+        $this->assertEqualsCanonicalizing(
+            [$fetchStarvo->id],
+            SpkluServing::baseQuery()->pluck('id')->all()
+        );
+    }
+
+    public function test_mode_flip_belum_disetujui_titik_pln_splu_disembunyikan_fetch_tetap(): void
     {
         // Setelah flip serving_source='pln_splu': tanpa provider disetujui,
-        // titik pln_splu disembunyikan SELURUHNYA — serving kosong sesngit
-        // adalah kondisi transisi yang disepakati (curation-first).
+        // titik pln_splu disembunyikan SELURUHNYA (curation-first pln-splu);
+        // baris fetch native tetap dilayani — serving TIDAK kosong sesngit.
         config(['spklu.serving_source' => 'pln_splu']);
         $this->station('pln', 'SPKLU PLN UID Jakarta'); // master keluar saat flip (komposisi lama)
         $this->station('pln_splu', 'Titik SPLU', ['source_station_id' => '55101', 'provider_name' => 'Starvo']);
+        $fetch = $this->station('voltron', 'BYD Haka Auto', [
+            'source_station_id' => '500201', 'provider_name' => 'Voltron',
+        ]);
 
-        $this->assertSame(0, SpkluServing::baseQuery()->count());
+        $this->assertEqualsCanonicalizing(
+            [$fetch->id],
+            SpkluServing::baseQuery()->pluck('id')->all()
+        );
     }
 
     public function test_provider_disetujui_kedua_sumbernya_dilayani(): void
     {
         // HVT approved (mode flip serving_source='pln_splu') → titik
-        // pln_splu-nya DAN baris fetch native-nya tampil; provider lain tetap
-        // disembunyikan. Master 'pln' keluar komposisi saat flip.
+        // pln_splu-nya DAN baris fetch native-nya tampil. pln_splu provider
+        // lain tetap disembunyikan, NAMUN baris fetch provider lain tetap
+        // dilayani (fetch tidak kena gate). Master 'pln' keluar komposisi
+        // saat flip.
         config(['spklu.serving_source' => 'pln_splu']);
         $this->setujui('HVT');
         $this->station('pln', 'SPKLU PLN UID Jakarta');
@@ -181,13 +210,16 @@ class SpkluServingCompositionTest extends TestCase
         $this->station('pln_splu', 'Starvo Melawai', [
             'source_station_id' => '55201', 'provider_name' => 'Starvo',
         ]);
-        $this->station('terra_charge', 'Terra Pondok Indah', [
+        $fetchTerra = $this->station('terra_charge', 'Terra Pondok Indah', [
             'source_station_id' => 'terra-201', 'provider_name' => 'Terra Charge',
         ]);
 
         $baris = SpkluServing::baseQuery()->get();
 
-        $this->assertEqualsCanonicalizing([$spluHvt->id, $fetchHvt->id], $baris->pluck('id')->all());
+        $this->assertEqualsCanonicalizing(
+            [$spluHvt->id, $fetchHvt->id, $fetchTerra->id],
+            $baris->pluck('id')->all()
+        );
     }
 
     public function test_kembaran_pln_splu_operator_terapprove_tetap_di_exclude_match(): void

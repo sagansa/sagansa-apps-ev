@@ -61,18 +61,19 @@ class InternalPlnSpluOperatorToggleTest extends TestCase
         $this->assertNotContains('55501', $sumber);   // kembaran HVT di-exclude
     }
 
-    public function test_revoke_operator_menyembunyikan_seluruh_baris_providernya(): void
+    public function test_revoke_operator_hanya_menghapus_kembaran_pln_splu(): void
     {
-        // REVISI per-provider: revoke = provider TIDAK disetujui → baris
-        // fetch + pln_splu-nya disembunyikan SELURUHNYA (curation-first,
-        // mode serving_source='pln_splu' → serving kosong sesngit).
+        // R3 / REVISI R1b (gate hanya pln_splu): revoke = provider TIDAK
+        // disetujui → HANYA baris pln_splu-nya yang keluar dari serving
+        // (kembaran ter-match + titik pln_splu lain); baris fetch native
+        // SELALU dilayani — data fetch adalah pipeline terpercaya.
         $this->siapkanData();
         OperatorDataDisetujui::query()->delete();
 
         $sumber = \App\Support\SpkluServing::baseQuery()->pluck('source_station_id')->all();
-        $this->assertNotContains('55501', $sumber);
-        $this->assertNotContains('55502', $sumber);
-        $this->assertNotContains('v-hvt', $sumber);
+        $this->assertNotContains('55501', $sumber);   // kembaran pln_splu keluar
+        $this->assertNotContains('55502', $sumber);   // pln_splu lain ikut keluar (gate tertutup)
+        $this->assertContains('v-hvt', $sumber);      // fetch native tetap dilayani
     }
 
     public function test_endpoint_operator_list_dan_approve(): void

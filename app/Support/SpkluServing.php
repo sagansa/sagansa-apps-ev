@@ -26,10 +26,12 @@ class SpkluServing
      *   sumber utama (config spklu.serving_source, default pln) MINUS slice
      *   prefix master yang di-override data fetch provider (config
      *   spklu.pln_slice_prefixes, mis. "(VOLTRON)", "(TERRA CHARGE)"),
-     *   PLUS stasiun hasil adaptor fetch (source='voltron' dst.),
-     *   MINUS esdm (gate config), MINUS gate per provider (REVISI
-     *   2026-12-01): pln_splu + fetch hanya dilayani bila provider-nya
-     *   di-approve (operator_data_disetujui); master 'pln' exempt,
+     *   PLUS stasiun hasil adaptor fetch (source='voltron' dst.) — SELALU
+     *   dilayani tanpa syarat (pipeline terpercaya),
+     *   MINUS esdm (gate config), MINUS gate per provider (R3 / REVISI R1b
+     *   2026-12-01): gate HANYA menyaring source='pln_splu' — dilayani
+     *   ⟺ provider_name di-approve (operator_data_disetujui); master 'pln'
+     *   + fetch exempt,
      *   MINUS kembaran pln_splu ter-match ke operator ter-approve.
      */
     public static function applyComposition(Builder $query): Builder
@@ -63,27 +65,24 @@ class SpkluServing
 
         $operatorDisetujui = OperatorDataDisetujui::query()->pluck('operator_name');
 
-        // Gate per provider (REVISI 2026-12-01 — kurasi PER PROVIDER): baris
-        // source pln_splu + fetch hanya dilayani bila provider_name-nya
-        // di-approve. Master legacy ('pln') dikecualikan dari gate — view
-        // transisi tetap terlihat sampai flip serving_source. Belum ada
-        // provider disetujui → pln_splu + fetch disembunyikan SELURUHNYA
-        // (curation-first); sumber lain (esdm bila mode-nya dibuka) tetap
-        // kena komposisi lama.
-        $sumberKurasi = array_merge(
-            [CanonicalStationHydrateService::SOURCE_PLN_SPLU],
-            CanonicalStationHydrateService::SOURCES_FETCH
-        );
+        // Gate per provider (R3 / REVISI R1b 2026-12-01 — gate HANYA
+        // pln-splu): data fetch native (voltron dst.) adalah pipeline
+        // terpercaya → dilayani tanpa syarat (cabang orWhere SOURCES_FETCH
+        // di komposisi atas tidak pernah disempitkan gate ini). Master
+        // legacy ('pln') juga exempt — view transisi tetap terlihat sampai
+        // flip serving_source. Yang di-gate cukup source='pln_splu':
+        // provider disetujui → dilayani; BELUM ada provider disetujui →
+        // seluruh pln_splu disembunyikan (curation-first pln-splu).
         if ($operatorDisetujui->isNotEmpty()) {
-            $hasil->where(function ($q) use ($operatorDisetujui, $sumberKurasi) {
-                $q->whereNotIn('source', $sumberKurasi)
-                    ->orWhere(function ($kurasi) use ($operatorDisetujui, $sumberKurasi) {
-                        $kurasi->whereIn('source', $sumberKurasi)
+            $hasil->where(function ($q) use ($operatorDisetujui) {
+                $q->where('source', '!=', CanonicalStationHydrateService::SOURCE_PLN_SPLU)
+                    ->orWhere(function ($splu) use ($operatorDisetujui) {
+                        $splu->where('source', CanonicalStationHydrateService::SOURCE_PLN_SPLU)
                             ->whereIn('provider_name', $operatorDisetujui);
                     });
             });
         } else {
-            $hasil->whereNotIn('source', $sumberKurasi);
+            $hasil->where('source', '!=', CanonicalStationHydrateService::SOURCE_PLN_SPLU);
         }
 
         // Presedensi operator: kembaran pln_splu yang ter-match ke operator
