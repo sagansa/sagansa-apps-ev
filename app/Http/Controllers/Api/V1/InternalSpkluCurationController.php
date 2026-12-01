@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Models\ChargingStation;
+use App\Models\OperatorDataDisetujui;
+use App\Models\PlnSpluOperatorMatch;
 use App\Models\PlnSpluPoint;
+use App\Services\CanonicalStationHydrateService;
 use App\Services\PlnSpluSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -143,5 +147,70 @@ class InternalSpkluCurationController extends Controller
         PlnSpluPoint::query()->whereIn('external_id', $ids)->update(['operator_manual' => $operator]);
 
         return response()->json(['status' => 'ok', 'set_operator' => count($ids)]);
+    }
+
+    public function operatorList(Request $request): JsonResponse
+    {
+        if (($gagal = $this->autorisasi($request)) !== null) {
+            return $gagal;
+        }
+
+        $ekspresi = "COALESCE(NULLIF(nama_badan_usaha,''), provider_name, 'UNKNOWN')";
+        $native = ChargingStation::query()
+            ->whereIn('source', CanonicalStationHydrateService::SOURCES_FETCH)
+            ->selectRaw("$ekspresi AS operator, COUNT(*) AS jumlah")
+            ->groupByRaw($ekspresi)
+            ->pluck('jumlah', 'operator');
+
+        $match = PlnSpluOperatorMatch::query()
+            ->selectRaw('operator, COUNT(*) AS jumlah')->groupBy('operator')->pluck('jumlah', 'operator');
+
+        $operator = collect($native->keys())->merge($match->keys())->unique()->sort()->values();
+        $disetujui = OperatorDataDisetujui::query()->pluck('operator_name')->all();
+
+        return response()->json([
+            'status' => 'ok',
+            'data' => $operator->map(fn ($op) => [
+                'operator' => $op,
+                'titik_native' => (int) ($native[$op] ?? 0),
+                'match_pln_splu' => (int) ($match[$op] ?? 0),
+                'disetujui' => in_array($op, $disetujui, true),
+            ])->values(),
+        ]);
+    }
+
+    public function operatorApprove(Request $request): JsonResponse
+    {
+        if (($gagal = $this->autorisasi($request)) !== null) {
+            return $gagal;
+        }
+
+        $operator = trim((string) $request->input('operator'));
+        if ($operator === '') {
+            throw ValidationException::withMessages(['operator' => 'operator wajib diisi.']);
+        }
+
+        OperatorDataDisetujui::updateOrCreate(
+            ['operator_name' => $operator],
+            ['disetujui_pada' => now()],
+        );
+
+        return response()->json(['status' => 'ok', 'operator' => $operator, 'disetujui' => true]);
+    }
+
+    public function operatorRevoke(Request $request): JsonResponse
+    {
+        if (($gagal = $this->autorisasi($request)) !== null) {
+            return $gagal;
+        }
+
+        $operator = trim((string) $request->input('operator'));
+        if ($operator === '') {
+            throw ValidationException::withMessages(['operator' => 'operator wajib diisi.']);
+        }
+
+        OperatorDataDisetujui::where('operator_name', $operator)->delete();
+
+        return response()->json(['status' => 'ok', 'operator' => $operator, 'disetujui' => false]);
     }
 }

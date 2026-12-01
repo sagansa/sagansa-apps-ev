@@ -94,6 +94,13 @@ Route::prefix('v1')->group(function () {
     Route::post('/internal/spklu/pln-splu-set-operator', [InternalSpkluCurationController::class, 'setOperator'])
         ->middleware('throttle:60,1');
 
+    Route::get('/internal/spklu/operator-data', [InternalSpkluCurationController::class, 'operatorList'])
+        ->middleware('throttle:60,1');
+    Route::post('/internal/spklu/operator-approve', [InternalSpkluCurationController::class, 'operatorApprove'])
+        ->middleware('throttle:60,1');
+    Route::post('/internal/spklu/operator-revoke', [InternalSpkluCurationController::class, 'operatorRevoke'])
+        ->middleware('throttle:60,1');
+
     // OpenChargeMap nearby — serve lokal + auto-harvest titik baru (lazy-sync)
     Route::get('/ocm/nearby', [OcmNearbyController::class, 'nearby']);
 

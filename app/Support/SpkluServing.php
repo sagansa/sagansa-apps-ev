@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Models\ChargingStation;
+use App\Models\OperatorDataDisetujui;
+use App\Models\PlnSpluOperatorMatch;
 use App\Services\CanonicalStationHydrateService;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -46,6 +48,22 @@ class SpkluServing
         // (reversible via config; data tidak dihapus).
         if (! config('spklu.esdm_in_serving', false)) {
             $hasil->where('source', '!=', CanonicalStationHydrateService::SOURCE_ESDM);
+        }
+
+        // Presedensi operator: kembaran pln_splu yang ter-match ke operator
+        // fetch yang datanya SUDAH disetujui di-exclude — baris fetch menang.
+        $operatorDisetujui = OperatorDataDisetujui::query()->pluck('operator_name');
+        if ($operatorDisetujui->isNotEmpty()) {
+            $terMatch = PlnSpluOperatorMatch::query()
+                ->whereIn('operator', $operatorDisetujui)
+                ->pluck('pln_splu_external_id');
+
+            if ($terMatch->isNotEmpty()) {
+                $hasil->where(function ($q) use ($terMatch) {
+                    $q->where('source', '!=', CanonicalStationHydrateService::SOURCE_PLN_SPLU)
+                        ->orWhereNotIn('source_station_id', $terMatch);
+                });
+            }
         }
 
         return $hasil;
