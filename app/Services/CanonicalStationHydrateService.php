@@ -12,6 +12,7 @@ use App\Models\OpenchargemapPoi;
 use App\Models\PlnChargerLocation;
 use App\Models\PlnChargerLocationDetail;
 use App\Models\PlnEsdmStationMatch;
+use App\Models\PlnSpluMasterMatch;
 use App\Models\PlnSpluPoint;
 use App\Models\Provider;
 use App\Models\VoltronPoint;
@@ -1433,11 +1434,15 @@ class CanonicalStationHydrateService
         $stats = ['processed' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'chargers' => 0, 'pruned' => 0];
         $aktif = [];
 
-        DB::connection('ev')->transaction(function () use ($points, &$stats, &$aktif): void {
+        // Warisan label master: prefetch sekali di awal — external_id → master
+        // (kategori_tol/kategori_lokasi/provinsi/kota diwarisi saat hydrate).
+        $masterByExternalId = $this->prefetchPlnSpluMasters();
+
+        DB::connection('ev')->transaction(function () use ($points, $masterByExternalId, &$stats, &$aktif): void {
             foreach ($points as $point) {
                 $stats['processed']++;
 
-                $data = $this->buildPlnSpluStationData($point);
+                $data = $this->buildPlnSpluStationData($point, $masterByExternalId[$point->external_id] ?? null);
                 if ($data === null) {
                     $stats['skipped']++;
 
@@ -1475,6 +1480,34 @@ class CanonicalStationHydrateService
         });
 
         return $stats;
+    }
+
+    /**
+     * Prefetch match pln↔pln_splu sekali di awal hydrate: external_id →
+     * baris master canonical pln (satu query match + satu query master).
+     * Master yang sudah terhapus → null (dilewati, fallback heuristik).
+     *
+     * @return array<string, ChargingStation|null>
+     */
+    private function prefetchPlnSpluMasters(): array
+    {
+        $map = PlnSpluMasterMatch::query()
+            ->pluck('master_station_id', 'pln_splu_external_id');
+        if ($map->isEmpty()) {
+            return [];
+        }
+
+        $masters = ChargingStation::query()
+            ->whereIn('id', $map->unique()->values())
+            ->get()
+            ->keyBy('id');
+
+        $out = [];
+        foreach ($map as $externalId => $masterId) {
+            $out[(string) $externalId] = $masters->get($masterId);
+        }
+
+        return $out;
     }
 
     /**
@@ -1955,12 +1988,20 @@ class CanonicalStationHydrateService
         ];
     }
 
+    /** Heuristik titik tol tanpa match master: rest-area / ruas tol / km. */
+    private const REST_AREA_PATTERN = '/\b(rest\s*area|ruas\s*tol|tol\b|km\s?\d+)/i';
+
     /**
      * Bangun data kanonik untuk satu titik pln_splu. Return null bila tidak
      * layak di-serving (tanpa nama / tanpa konektor valid). Operator efektif
      * (manual menang atas raw) menjadi provider via resolver yang sama.
+     *
+     * Warisan label (Task A kurasi 2026-12-01): bila titik punya match
+     * master (canonical pln), kategori_tol/kategori_lokasi/provinsi/kota
+     * diwarisi — nilai master menang hanya bila terisi; tanpa match,
+     * kategori_tol fallback heuristik rest-area dari nama/alamat.
      */
-    private function buildPlnSpluStationData(PlnSpluPoint $point): ?array
+    private function buildPlnSpluStationData(PlnSpluPoint $point, ?ChargingStation $master = null): ?array
     {
         $namaLokasi = trim((string) $point->nama);
         if ($namaLokasi === '') {
@@ -1978,16 +2019,35 @@ class CanonicalStationHydrateService
 
         [$providerId, $providerName] = $this->resolveVoltronProvider($point->operator_efektif);
 
+        // Default dari titik; master ter-match menimpa bila terisi.
+        $kategoriTol = null;
+        $kategoriLokasi = null;
+        $provinsi = $this->normalizeOcmRegion($point->provinsi);
+        $kabupatenKota = $this->normalizeOcmRegion($point->kota);
+
+        if ($master !== null) {
+            $kategoriTol = $this->isiWarisan($master->kategori_tol, $kategoriTol);
+            $kategoriLokasi = $this->isiWarisan($master->kategori_lokasi, $kategoriLokasi);
+            $provinsi = $this->isiWarisan($master->provinsi, $provinsi);
+            $kabupatenKota = $this->isiWarisan($master->kabupaten_kota, $kabupatenKota);
+        }
+
+        // Heuristik rest-area hanya bila kategori_tol masih kosong.
+        if ($kategoriTol === null
+            && preg_match(self::REST_AREA_PATTERN, $namaLokasi.' '.($point->alamat ?? ''))) {
+            $kategoriTol = 'TOL';
+        }
+
         return [
             'nama_lokasi' => $namaLokasi,
             'alamat' => $point->alamat,
             'latitude' => $point->latitude,
             'longitude' => $point->longitude,
             'kode_provinsi' => null, // Charge.IN tidak menyediakan kode BPS
-            'provinsi' => $this->normalizeOcmRegion($point->provinsi),
-            'kabupaten_kota' => $this->normalizeOcmRegion($point->kota),
-            'kategori_tol' => null,
-            'kategori_lokasi' => null,
+            'provinsi' => $provinsi,
+            'kabupaten_kota' => $kabupatenKota,
+            'kategori_tol' => $kategoriTol,
+            'kategori_lokasi' => $kategoriLokasi,
             'toll_category' => $this->resolveTollCategory(null, $namaLokasi, $point->alamat),
             'location_category' => $this->resolveLocationCategory(null, $namaLokasi, $point->alamat),
             'type_charge' => $primaryType,
@@ -2009,6 +2069,14 @@ class CanonicalStationHydrateService
             'country_code' => 'ID',
             'raw_payload' => $point->raw_payload ?? ['external_id' => $point->external_id],
         ];
+    }
+
+    /** Nilai warisan master dipakai hanya bila terisi (non-null, non-empty). */
+    private function isiWarisan(mixed $dariMaster, mixed $fallback): mixed
+    {
+        $s = trim((string) $dariMaster);
+
+        return $s !== '' ? $s : $fallback;
     }
 
     /**
