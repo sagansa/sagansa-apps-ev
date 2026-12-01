@@ -28,7 +28,7 @@ class InternalPlnSpluIngestTest extends TestCase
         config(['spklu.ingest_token' => 'rahasia-ingest']);
     }
 
-    public function test_import_sukses_masuk_staging_pending_tanpa_canonical(): void
+    public function test_import_sukses_masuk_staging_pending_dan_canonical(): void
     {
         $this->postJson('/api/v1/internal/spklu/pln-splu-import', self::SNAPSHOT, [
             'Authorization' => 'Bearer rahasia-ingest',
@@ -38,8 +38,13 @@ class InternalPlnSpluIngestTest extends TestCase
 
         $this->assertSame(1, PlnSpluPoint::count());
         $this->assertSame('pending', PlnSpluPoint::first()->status_persetujuan);
-        // Filosofi kurasi: pending TIDAK pernah jadi canonical.
-        $this->assertSame(0, ChargingStation::where('source', 'pln_splu')->count());
+
+        // REVISI per-provider (2026-12-01): hydration mengabaikan status —
+        // semua titik valid masuk canonical; yang memutus serving adalah
+        // gate provider (operator 'Starvo' belum di-approve → tidak tersaji).
+        $this->assertSame(1, ChargingStation::where('source', 'pln_splu')->count());
+        $this->assertSame(0, \App\Support\SpkluServing::baseQuery()
+            ->where('source', 'pln_splu')->count());
     }
 
     public function test_token_salah_401(): void

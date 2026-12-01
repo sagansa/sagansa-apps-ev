@@ -26,7 +26,11 @@ class SpkluServing
      *   sumber utama (config spklu.serving_source, default pln) MINUS slice
      *   prefix master yang di-override data fetch provider (config
      *   spklu.pln_slice_prefixes, mis. "(VOLTRON)", "(TERRA CHARGE)"),
-     *   PLUS stasiun hasil adaptor fetch (source='voltron' dst.).
+     *   PLUS stasiun hasil adaptor fetch (source='voltron' dst.),
+     *   MINUS esdm (gate config), MINUS gate per provider (REVISI
+     *   2026-12-01): pln_splu + fetch hanya dilayani bila provider-nya
+     *   di-approve (operator_data_disetujui); master 'pln' exempt,
+     *   MINUS kembaran pln_splu ter-match ke operator ter-approve.
      */
     public static function applyComposition(Builder $query): Builder
     {
@@ -51,15 +55,40 @@ class SpkluServing
             $hasil->where('source', '!=', CanonicalStationHydrateService::SOURCE_ESDM);
         }
 
-        // Presedensi operator: kembaran pln_splu yang ter-match ke operator
-        // fetch yang datanya SUDAH disetujui di-exclude — baris fetch menang.
         // Guard migrasi: bila tabel kurasi belum ada (kode ter-deploy sebelum
-        // `php artisan migrate`), lewati presedensi — jangan 500-kan serving.
+        // `php artisan migrate`), lewati gate & presedensi — jangan 500-kan serving.
         if (! Schema::connection('ev')->hasTable('operator_data_disetujui')) {
             return $hasil;
         }
 
         $operatorDisetujui = OperatorDataDisetujui::query()->pluck('operator_name');
+
+        // Gate per provider (REVISI 2026-12-01 — kurasi PER PROVIDER): baris
+        // source pln_splu + fetch hanya dilayani bila provider_name-nya
+        // di-approve. Master legacy ('pln') dikecualikan dari gate — view
+        // transisi tetap terlihat sampai flip serving_source. Belum ada
+        // provider disetujui → pln_splu + fetch disembunyikan SELURUHNYA
+        // (curation-first); sumber lain (esdm bila mode-nya dibuka) tetap
+        // kena komposisi lama.
+        $sumberKurasi = array_merge(
+            [CanonicalStationHydrateService::SOURCE_PLN_SPLU],
+            CanonicalStationHydrateService::SOURCES_FETCH
+        );
+        if ($operatorDisetujui->isNotEmpty()) {
+            $hasil->where(function ($q) use ($operatorDisetujui, $sumberKurasi) {
+                $q->whereNotIn('source', $sumberKurasi)
+                    ->orWhere(function ($kurasi) use ($operatorDisetujui, $sumberKurasi) {
+                        $kurasi->whereIn('source', $sumberKurasi)
+                            ->whereIn('provider_name', $operatorDisetujui);
+                    });
+            });
+        } else {
+            $hasil->whereNotIn('source', $sumberKurasi);
+        }
+
+        // Presedensi operator: kembaran pln_splu yang ter-match ke operator
+        // fetch yang datanya SUDAH disetujui di-exclude — baris fetch menang
+        // (dedup di antara provider yang di-approve).
         if ($operatorDisetujui->isNotEmpty()) {
             $terMatch = PlnSpluOperatorMatch::query()
                 ->whereIn('operator', $operatorDisetujui)

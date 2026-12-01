@@ -40,8 +40,14 @@ class TerraChargeServingCompositionTest extends TestCase
 
     public function test_station_terra_charge_tampil(): void
     {
+        // Gate per provider: operator 'Terra Charge' harus di-approve agar
+        // baris fetch-nya dilayani (REVISI 2026-12-01).
+        \App\Models\OperatorDataDisetujui::create([
+            'operator_name' => 'Terra Charge', 'disetujui_pada' => now(),
+        ]);
         $terra = $this->station('terra_charge', 'Terra Pondok Indah', [
             'source_station_id' => 'terra-charge-21',
+            'provider_name' => 'Terra Charge',
             'tarif' => ['price_per_unit_ac' => 2475.0, 'currency' => 'Rp'],
         ]);
 
@@ -55,8 +61,12 @@ class TerraChargeServingCompositionTest extends TestCase
 
     public function test_station_terra_charge_tanpa_koordinat_disaring(): void
     {
+        \App\Models\OperatorDataDisetujui::create([
+            'operator_name' => 'Terra Charge', 'disetujui_pada' => now(),
+        ]);
         $this->station('terra_charge', 'Terra Tanpa Koordinat', [
             'source_station_id' => 'terra-charge-99',
+            'provider_name' => 'Terra Charge',
             'latitude' => null,
             'longitude' => null,
         ]);
@@ -77,9 +87,14 @@ class TerraChargeServingCompositionTest extends TestCase
 
     public function test_marker_count_sama_dengan_baris_tersaji(): void
     {
+        \App\Models\OperatorDataDisetujui::create([
+            'operator_name' => 'Terra Charge', 'disetujui_pada' => now(),
+        ]);
         $this->station('pln', '(TERRA CHARGE) ABC');
         $this->station('pln', 'SPKLU PLN UID Jakarta');
-        $this->station('terra_charge', 'Terra Station', ['source_station_id' => 'terra-charge-1']);
+        $this->station('terra_charge', 'Terra Station', [
+            'source_station_id' => 'terra-charge-1', 'provider_name' => 'Terra Charge',
+        ]);
 
         $markers = SpkluServing::computeSyncMarkers();
 

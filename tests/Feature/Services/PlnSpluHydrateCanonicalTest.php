@@ -8,6 +8,12 @@ use App\Models\Provider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+/**
+ * REVISI 2026-12-01 (kurasi per provider): hydration pln_splu mengabaikan
+ * status_persetujuan — SEMUA titik valid (koordinat ada) masuk canonical.
+ * Filter serving terjadi per provider di SpkluServing (gate
+ * operator_data_disetujui), bukan di hydration.
+ */
 class PlnSpluHydrateCanonicalTest extends TestCase
 {
     use RefreshDatabase;
@@ -24,7 +30,7 @@ class PlnSpluHydrateCanonicalTest extends TestCase
         ]);
     }
 
-    public function test_hanya_approved_yang_masuk_canonical(): void
+    public function test_semua_status_masuk_canonical(): void
     {
         $this->buatTitik('90001', 'approved');
         $this->buatTitik('90002', 'pending');
@@ -32,10 +38,9 @@ class PlnSpluHydrateCanonicalTest extends TestCase
 
         $stats = app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
 
-        $this->assertSame(1, $stats['created']);
-        $this->assertSame(1, ChargingStation::where('source', 'pln_splu')->count());
-        $st = ChargingStation::where('source', 'pln_splu')->first();
-        $this->assertSame('90001', (string) $st->source_station_id);
+        $this->assertSame(3, $stats['created']);
+        $this->assertSame(3, ChargingStation::where('source', 'pln_splu')->count());
+        $st = ChargingStation::where('source', 'pln_splu')->where('source_station_id', '90001')->first();
         $this->assertNotNull($st->provider_id);          // provider auto-create dari operator
         $this->assertSame('PLN', $st->provider_name);
         $this->assertSame(2, $st->total_konektor);        // dari baris konektor
@@ -53,16 +58,19 @@ class PlnSpluHydrateCanonicalTest extends TestCase
         $this->assertSame('Starvo', $st->nama_badan_usaha);
     }
 
-    public function test_reject_setelah_approve_menghapus_canonical(): void
+    public function test_hydration_mengabaikan_status_persetujuan(): void
     {
-        $p = $this->buatTitik('90005', 'approved');
+        // Titik rejected pun tetap canonical — status kurasi bukan syarat
+        // hydration lagi; reject/pending hanya jejak staging (provider gate
+        // yang memutus serving).
+        $p = $this->buatTitik('90005', 'rejected');
         app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
         $this->assertSame(1, ChargingStation::where('source', 'pln_splu')->count());
 
-        $p->update(['status_persetujuan' => 'rejected']);
+        $p->update(['status_persetujuan' => 'pending']);
         app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
 
-        $this->assertSame(0, ChargingStation::where('source', 'pln_splu')->count()); // pruned
+        $this->assertSame(1, ChargingStation::where('source', 'pln_splu')->count()); // tetap, tidak di-prune
     }
 
     public function test_provider_tidak_duplikat_antar_titik(): void

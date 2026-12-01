@@ -41,10 +41,11 @@ class InternalPlnSpluOperatorToggleTest extends TestCase
             'pln_splu_external_id' => '55501', 'charging_station_id' => $pln->id,
             'operator' => 'HVT', 'distance_m' => 11, 'similarity_pct' => 92,
         ]);
-        // pln_splu lain TANPA match — harus tetap dilayani.
+        // pln_splu lain TANPA match — satu provider (HVT) approved → tetap dilayani.
         ChargingStation::create([
             'source' => 'pln_splu', 'source_station_id' => '55502', 'nama_lokasi' => 'PLN Depok',
             'latitude' => -6.4, 'longitude' => 106.8, 'country_code' => 'ID',
+            'nama_badan_usaha' => 'HVT', 'provider_name' => 'HVT',
         ]);
     }
 
@@ -58,13 +59,18 @@ class InternalPlnSpluOperatorToggleTest extends TestCase
         $this->assertNotContains('55501', $sumber);   // kembaran HVT di-exclude
     }
 
-    public function test_revoke_operator_mengembalikan_kembaran(): void
+    public function test_revoke_operator_menyembunyikan_seluruh_baris_providernya(): void
     {
+        // REVISI per-provider: revoke = provider TIDAK disetujui → baris
+        // fetch + pln_splu-nya disembunyikan SELURUHNYA (curation-first,
+        // mode serving_source='pln_splu' → serving kosong sesngit).
         $this->siapkanData();
         OperatorDataDisetujui::query()->delete();
 
         $sumber = \App\Support\SpkluServing::baseQuery()->pluck('source_station_id')->all();
-        $this->assertContains('55501', $sumber);
+        $this->assertNotContains('55501', $sumber);
+        $this->assertNotContains('55502', $sumber);
+        $this->assertNotContains('v-hvt', $sumber);
     }
 
     public function test_endpoint_operator_list_dan_approve(): void

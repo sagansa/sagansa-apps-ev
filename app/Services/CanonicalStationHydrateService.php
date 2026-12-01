@@ -1412,16 +1412,19 @@ class CanonicalStationHydrateService
     }
 
     /**
-     * Hydrate titik pln_splu BER-STATUS APPROVED saja (spec kurasi
-     * 2026-12-01). Pending/rejected tidak pernah menjadi canonical;
-     * reject setelah approve memicu prune baris canonical-nya.
+     * Hydrate SEMUA titik pln_splu valid (koordinat ada) — REVISI 2026-12-01:
+     * kurasi dilakukan PER PROVIDER di lapisan serving (gate
+     * operator_data_disetujui, lihat SpkluServing::applyComposition), bukan
+     * per titik. `status_persetujuan` tidak lagi menjadi syarat hydration —
+     * kolom tetap ada di staging sebagai jejak kurasi lama. Titik tanpa
+     * operator → provider 'UNKNOWN' (auto-create), praktis tak pernah
+     * dilayani sampai di-set manual lalu providernya di-approve.
      *
      * @return array{processed: int, created: int, updated: int, unchanged: int, skipped: int, chargers: int, pruned: int}
      */
     public function hydrateFromPlnSplu(): array
     {
         $points = PlnSpluPoint::query()
-            ->where('status_persetujuan', PlnSpluPoint::STATUS_APPROVED)
             ->whereNotNull('latitude')
             ->whereNotNull('longitude')
             ->orderBy('id')
@@ -1461,9 +1464,9 @@ class CanonicalStationHydrateService
                 $aktif[] = $point->external_id;
             }
 
-            // Canonical pln_splu SEPENUHNYA turunan staging approved: bila
-            // tidak ada titik approved (mis. reject terakhir), semua baris
-            // canonical source ini di-prune.
+            // Canonical pln_splu SEPENUHNYA turunan staging valid: bila tidak
+            // ada titik ber-koordinat, semua baris canonical source ini
+            // di-prune. Prune tidak terkait status kurasi (REVISI per-provider).
             $prune = ChargingStation::query()->where('source', self::SOURCE_PLN_SPLU);
             if ($aktif !== []) {
                 $prune->whereNotIn('source_station_id', $aktif);

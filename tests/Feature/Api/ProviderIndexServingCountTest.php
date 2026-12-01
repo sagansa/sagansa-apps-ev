@@ -36,12 +36,18 @@ class ProviderIndexServingCountTest extends TestCase
             ]);
         }
 
+        // Gate per provider (REVISI 2026-12-01): Voltron di-approve agar
+        // baris fetch-nya masuk komposisi serving.
+        \App\Models\OperatorDataDisetujui::create([
+            'operator_name' => 'Voltron', 'disetujui_pada' => now(),
+        ]);
+
         // Kanonik: slice (VOLTRON) di source pln (tersembunyi dari serving),
         // stasiun pln normal, dan stasiun hasil fetch voltron.
         $this->kanonik('pln', 1, '(VOLTRON) Slice Tersembunyi', $voltron->id);
         $this->kanonik('pln', 2, 'SPKLU PLN Normal', $pln->id);
-        $this->kanonik('voltron', 500138, 'BYD Haka Auto Balikpapan', $voltron->id);
-        $this->kanonik('voltron', 500139, 'Tanpa koordinat', $voltron->id, null, null);
+        $this->kanonik('voltron', 500138, 'BYD Haka Auto Balikpapan', $voltron->id, -6.2, 106.8, 'Voltron');
+        $this->kanonik('voltron', 500139, 'Tanpa koordinat', $voltron->id, null, null, 'Voltron');
 
         $response = $this->getJson('/api/v1/providers');
 
@@ -62,12 +68,14 @@ class ProviderIndexServingCountTest extends TestCase
         ?string $providerId,
         ?float $lat = -6.2,
         ?float $lng = 106.8,
+        ?string $providerName = null,
     ): ChargingStation {
         return ChargingStation::create([
             'source' => $source,
             'source_station_id' => $sourceStationId,
             'nama_lokasi' => $nama,
             'provider_id' => $providerId,
+            'provider_name' => $providerName,
             'latitude' => $lat,
             'longitude' => $lng,
             'availability_level' => 'unknown',

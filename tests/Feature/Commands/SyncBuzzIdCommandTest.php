@@ -98,7 +98,11 @@ class SyncBuzzIdCommandTest extends TestCase
         $this->assertSame(2, $station->total_konektor);
         $this->assertNotNull($station->tarif); // tarif provider-native masuk
 
-        // Masuk komposisi serving mobile (SOURCES_FETCH).
+        // Masuk komposisi serving mobile (SOURCES_FETCH) — gate per provider
+        // (REVISI 2026-12-01): operator harus di-approve dulu.
+        \App\Models\OperatorDataDisetujui::create([
+            'operator_name' => 'Buzz ID', 'disetujui_pada' => now(),
+        ]);
         $this->assertSame(1, SpkluServing::baseQuery()->where('source', 'buzz_id')->count());
 
         // Idempoten: hydrate ulang tanpa perubahan → unchanged, tanpa duplikat.
