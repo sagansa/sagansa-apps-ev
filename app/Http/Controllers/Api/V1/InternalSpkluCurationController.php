@@ -15,6 +15,7 @@ use App\Services\PlnSpluSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -163,9 +164,42 @@ class InternalSpkluCurationController extends Controller
         $match = $this->terapkanAliasKeJumlah($match, $petaAlias);
         $plnSplu = $this->terapkanAliasKeJumlah($plnSplu, $petaAlias);
 
+        // Jejak penggabungan (alias visibility): daftar nama alias yang
+        // menunjuk ke tiap provider — HANYA field tambahan di tiap baris,
+        // tidak mengubah hitungan apa pun di atas. Provider yang baru
+        // di-approve tapi canonical-nya masih menyebut alias tetap muncul:
+        // kunci daftar operator = union operator counting ∪ provider_name
+        // dari provider_aliases (baris alias-only → semua titik 0).
+        // Kunci lowercase-trim agar lookup konsisten dengan petaAlias.
+        $aliasPerProvider = [];
+        $providerDariAlias = collect();
+        if (Schema::connection('ev')->hasTable('provider_aliases')) {
+            foreach (ProviderAlias::query()->get(['alias', 'provider_name']) as $barisAlias) {
+                $kunci = mb_strtolower(trim((string) $barisAlias->provider_name));
+                $alias = trim((string) $barisAlias->alias);
+                if ($kunci === '' || $alias === '') {
+                    continue;
+                }
+                $aliasPerProvider[$kunci][] = $alias;
+                $providerDariAlias->push(trim((string) $barisAlias->provider_name));
+            }
+            // Urut abjad per provider supaya tampilan chip stabil.
+            $aliasPerProvider = array_map(
+                fn (array $daftar) => array_values(array_unique($daftar)),
+                $aliasPerProvider,
+            );
+            foreach ($aliasPerProvider as &$daftar) {
+                sort($daftar, SORT_STRING | SORT_FLAG_CASE);
+            }
+            unset($daftar);
+        }
+
         $operator = collect($native->keys())
             ->merge($match->keys())
             ->merge($plnSplu->keys())
+            ->merge($providerDariAlias)
+            ->map(fn ($op) => trim((string) $op))
+            ->filter(fn ($op) => $op !== '')
             ->unique()->sort()->values();
         $disetujui = OperatorDataDisetujui::query()->pluck('operator_name')->all();
 
@@ -177,6 +211,7 @@ class InternalSpkluCurationController extends Controller
                 'match_pln_splu' => (int) ($match[$op] ?? 0),
                 'titik_pln_splu' => (int) ($plnSplu[$op] ?? 0),
                 'disetujui' => in_array($op, $disetujui, true),
+                'alias' => $aliasPerProvider[mb_strtolower($op)] ?? [],
             ])->values(),
         ]);
     }

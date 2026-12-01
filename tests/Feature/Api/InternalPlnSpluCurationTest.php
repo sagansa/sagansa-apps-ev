@@ -4,6 +4,7 @@ namespace Tests\Feature\Api;
 
 use App\Models\ChargingStation;
 use App\Models\PlnSpluPoint;
+use App\Models\ProviderAlias;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -109,6 +110,35 @@ class InternalPlnSpluCurationTest extends TestCase
         $this->assertSame(0, $data['Voltron']['titik_pln_splu']);
         $this->assertSame(1, $data['Voltron']['titik_native']);
         $this->assertFalse($data['HVT']['disetujui']);
+    }
+
+    public function test_operator_list_menyertakan_alias_per_provider(): void
+    {
+        // Alias visibility: baris Starvo membawa daftar alias yang menunjuk
+        // ke provider itu (jejak penggabungan), tanpa mengubah hitungan.
+        ProviderAlias::create(['alias' => 'Istarva Power', 'provider_name' => 'Starvo']);
+        ChargingStation::create([
+            'source' => 'pln_splu', 'source_station_id' => '55701', 'nama_lokasi' => 'Starvo A',
+            'latitude' => -6.2, 'longitude' => 106.8, 'country_code' => 'ID',
+            'nama_badan_usaha' => 'Starvo', 'provider_name' => 'Starvo',
+        ]);
+        // Alias-only: provider 'PLN Mobile' baru di-approve tapi canonical-nya
+        // masih menyebut alias — tetap muncul di daftar dengan semua titik 0.
+        ProviderAlias::create(['alias' => 'Starvo Lite', 'provider_name' => 'PLN Mobile']);
+
+        $data = collect($this->getJson('/api/v1/internal/spklu/operator-data', [
+            'Authorization' => 'Bearer rahasia-ingest',
+        ])->assertOk()->json('data'))->pluck(null, 'operator');
+
+        $this->assertSame(['Istarva Power'], $data['Starvo']['alias']);
+        $this->assertSame(1, $data['Starvo']['titik_pln_splu']);
+        $this->assertSame(0, $data['Starvo']['titik_native']);
+
+        $this->assertArrayHasKey('PLN Mobile', $data);
+        $this->assertSame(['Starvo Lite'], $data['PLN Mobile']['alias']);
+        $this->assertSame(0, $data['PLN Mobile']['titik_pln_splu']);
+        $this->assertSame(0, $data['PLN Mobile']['titik_native']);
+        $this->assertSame(0, $data['PLN Mobile']['match_pln_splu']);
     }
 
     public function test_semua_endpoint_token_wajib(): void
