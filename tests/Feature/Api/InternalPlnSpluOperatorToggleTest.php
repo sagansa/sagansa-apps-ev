@@ -5,6 +5,8 @@ namespace Tests\Feature\Api;
 use App\Models\ChargingStation;
 use App\Models\OperatorDataDisetujui;
 use App\Models\PlnSpluOperatorMatch;
+use App\Models\PlnSpluPoint;
+use App\Services\PlnSpluSyncService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -108,5 +110,40 @@ class InternalPlnSpluOperatorToggleTest extends TestCase
         }
 
         $this->assertSame(0, OperatorDataDisetujui::count());
+    }
+
+    public function test_operator_approve_memicu_hydrate_provider_id_terisi(): void
+    {
+        // Follow-up Task B: approve = pintu lahir Provider → langsung re-hydrate
+        // canonical agar provider_id terisi SAAT ITU JUGA (/providers menghitung
+        // via provider_id — tanpa ini konsisten hanya setelah siklus hydrate
+        // berikutnya). Status kurasi titik tidak relevan: hydration memuat semua.
+        PlnSpluPoint::create([
+            'external_id' => '60001', 'nama' => 'Starvo Tebet',
+            'alamat' => 'Jl. Tebet Raya No. 1', 'latitude' => -6.25, 'longitude' => 106.84,
+            'operator' => 'Starvo', 'status' => 'Dalam Layanan',
+            'status_persetujuan' => 'pending', 'jumlah_poin' => 1,
+            'konektor' => [['nama' => 'DC CCS2', 'daya_kw' => 50, 'jumlah' => 2, 'status' => 'available']],
+            'raw_payload' => ['external_id' => '60001'], 'diambil_pada' => now(),
+        ]);
+
+        // Hydrate canonical SEBELUM approve: provider belum ada → provider_id null.
+        app(PlnSpluSyncService::class)->hydrateCanonical();
+        $st = ChargingStation::query()
+            ->where('source', 'pln_splu')->where('source_station_id', '60001')->first();
+        $this->assertNotNull($st);
+        $this->assertNull($st->provider_id, 'Pra-approve: provider belum ada → provider_id null.');
+
+        $res = $this->postJson('/api/v1/internal/spklu/operator-approve', ['operator' => 'Starvo'], [
+            'Authorization' => 'Bearer rahasia-ingest',
+        ])->assertOk();
+
+        $this->assertNotNull(
+            $st->fresh()->provider_id,
+            'Approve memicu hydrate ulang → provider_id langsung terisi.'
+        );
+        // Response meng-echo statistik hydrate seperti endpoint operator-alias:
+        // 1 baris canonical berubah master-nya (provider_id null → terisi).
+        $res->assertJsonPath('status', 'ok')->assertJsonPath('hydrate.updated', 1);
     }
 }

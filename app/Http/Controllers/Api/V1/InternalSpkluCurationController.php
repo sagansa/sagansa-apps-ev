@@ -201,7 +201,15 @@ class InternalSpkluCurationController extends Controller
             ['disetujui_pada' => now()],
         );
 
-        return response()->json(['status' => 'ok', 'operator' => $operator, 'disetujui' => true]);
+        // Follow-up Task B: provider baru saja lahir — hydrate ulang canonical
+        // agar baris pln_splu providernya LANGSUNG dapat provider_id (sama
+        // seperti pemicu re-hydrate di operator-alias); /providers konsisten
+        // tanpa menunggu siklus hydration berikutnya.
+        $hydrate = app(PlnSpluSyncService::class)->hydrateCanonical();
+
+        return response()->json([
+            'status' => 'ok', 'operator' => $operator, 'disetujui' => true, 'hydrate' => $hydrate,
+        ]);
     }
 
     /**
