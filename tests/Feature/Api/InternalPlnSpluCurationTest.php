@@ -7,6 +7,12 @@ use App\Models\PlnSpluPoint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+/**
+ * Kurasi pln_splu PER PROVIDER (REVISI 2026-12-01): endpoint approve/reject
+ * per titik DIHAPUS — tersisa pending list, set-operator, dan toggle
+ * operator (operator-data/operator-approve/operator-revoke). Panel pemilihan
+ * provider memakai kolom titik_pln_splu dari operator-data.
+ */
 class InternalPlnSpluCurationTest extends TestCase
 {
     use RefreshDatabase;
@@ -32,29 +38,13 @@ class InternalPlnSpluCurationTest extends TestCase
         return $this->postJson($uri, $body, ['Authorization' => 'Bearer rahasia-ingest']);
     }
 
-    public function test_approve_bulk_mengubah_status_dan_memicu_hydrate(): void
+    public function test_endpoint_approve_reject_per_titik_sudah_dihapus(): void
     {
-        $a = $this->buat('70001');
-        $b = $this->buat('70002');
-
-        $this->kirim('/api/v1/internal/spklu/pln-splu-approve', [
-            'ids' => ['70001', '70002'], 'catatan' => 'batch pertama',
-        ])->assertOk()->assertJsonPath('status', 'ok');
-
-        $this->assertSame(2, PlnSpluPoint::where('status_persetujuan', 'approved')->count());
-        $this->assertSame('batch pertama', $a->refresh()->catatan);
-        $this->assertSame(2, ChargingStation::where('source', 'pln_splu')->count()); // hydrate terpicu
-    }
-
-    public function test_reject_wajib_catatan(): void
-    {
-        $this->buat('70003');
-        $this->kirim('/api/v1/internal/spklu/pln-splu-reject', ['ids' => ['70003']])
-            ->assertStatus(422);
-        $this->kirim('/api/v1/internal/spklu/pln-splu-reject', ['ids' => ['70003'], 'catatan' => 'koordinat di laut'])
-            ->assertOk();
-        $this->assertSame('rejected', PlnSpluPoint::where('external_id', '70003')->first()->status_persetujuan);
-        $this->assertSame(0, ChargingStation::where('source', 'pln_splu')->count());
+        // R2: panel per titik dihapus — route-nya tidak lagi terdaftar.
+        $this->kirim('/api/v1/internal/spklu/pln-splu-approve', ['ids' => ['70001']])
+            ->assertStatus(404);
+        $this->kirim('/api/v1/internal/spklu/pln-splu-reject', ['ids' => ['70001'], 'catatan' => 'x'])
+            ->assertStatus(404);
     }
 
     public function test_set_operator_mengisi_operator_manual_tanpa_mengubah_status(): void
@@ -64,7 +54,16 @@ class InternalPlnSpluCurationTest extends TestCase
             ->assertOk();
         $p->refresh();
         $this->assertSame('HVT', $p->operator_manual);
-        $this->assertSame('pending', $p->status_persetujuan); // alur approval tetap jalan
+        $this->assertSame('pending', $p->status_persetujuan); // jejak staging tetap
+    }
+
+    public function test_set_operator_wajib_ids_dan_operator(): void
+    {
+        $this->buat('70008');
+        $this->kirim('/api/v1/internal/spklu/pln-splu-set-operator', ['ids' => []])
+            ->assertStatus(422);
+        $this->kirim('/api/v1/internal/spklu/pln-splu-set-operator', ['ids' => ['70008']])
+            ->assertStatus(422);
     }
 
     public function test_pending_list_filter_dan_ringkas(): void
@@ -81,13 +80,45 @@ class InternalPlnSpluCurationTest extends TestCase
         $this->assertCount(2, $r->json('data'));
     }
 
+    public function test_operator_list_menyertakan_titik_pln_splu_per_provider(): void
+    {
+        // R4: kolom titik_pln_splu dari canonical provider_name — angka panel
+        // = efek serving aktual saat provider di-approve.
+        ChargingStation::create([
+            'source' => 'pln_splu', 'source_station_id' => '55601', 'nama_lokasi' => 'HVT A',
+            'latitude' => -6.2, 'longitude' => 106.8, 'country_code' => 'ID',
+            'nama_badan_usaha' => 'HVT', 'provider_name' => 'HVT',
+        ]);
+        ChargingStation::create([
+            'source' => 'pln_splu', 'source_station_id' => '55602', 'nama_lokasi' => 'HVT B',
+            'latitude' => -6.21, 'longitude' => 106.8, 'country_code' => 'ID',
+            'nama_badan_usaha' => 'HVT', 'provider_name' => 'HVT',
+        ]);
+        ChargingStation::create([
+            'source' => 'voltron', 'source_station_id' => 'v-1', 'nama_lokasi' => 'Voltron C',
+            'latitude' => -6.22, 'longitude' => 106.8, 'country_code' => 'ID',
+            'nama_badan_usaha' => 'Voltron', 'provider_name' => 'Voltron',
+        ]);
+
+        $data = collect($this->getJson('/api/v1/internal/spklu/operator-data', [
+            'Authorization' => 'Bearer rahasia-ingest',
+        ])->assertOk()->json('data'))->pluck(null, 'operator');
+
+        $this->assertSame(2, $data['HVT']['titik_pln_splu']);
+        $this->assertSame(0, $data['HVT']['titik_native']);
+        $this->assertSame(0, $data['Voltron']['titik_pln_splu']);
+        $this->assertSame(1, $data['Voltron']['titik_native']);
+        $this->assertFalse($data['HVT']['disetujui']);
+    }
+
     public function test_semua_endpoint_token_wajib(): void
     {
         foreach ([
             ['GET', '/api/v1/internal/spklu/pln-splu-pending'],
-            ['POST', '/api/v1/internal/spklu/pln-splu-approve'],
-            ['POST', '/api/v1/internal/spklu/pln-splu-reject'],
             ['POST', '/api/v1/internal/spklu/pln-splu-set-operator'],
+            ['GET', '/api/v1/internal/spklu/operator-data'],
+            ['POST', '/api/v1/internal/spklu/operator-approve'],
+            ['POST', '/api/v1/internal/spklu/operator-revoke'],
         ] as [$meth, $uri]) {
             $this->{$meth.'Json'}($uri, ['ids' => []])->assertStatus(401);
         }

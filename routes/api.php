@@ -87,10 +87,8 @@ Route::prefix('v1')->group(function () {
 
     Route::get('/internal/spklu/pln-splu-pending', [InternalSpkluCurationController::class, 'pendingList'])
         ->middleware('throttle:60,1');
-    Route::post('/internal/spklu/pln-splu-approve', [InternalSpkluCurationController::class, 'approve'])
-        ->middleware('throttle:60,1');
-    Route::post('/internal/spklu/pln-splu-reject', [InternalSpkluCurationController::class, 'reject'])
-        ->middleware('throttle:60,1');
+    // pln-splu-approve / pln-splu-reject DIHAPUS (REVISI 2026-12-01):
+    // kurasi per provider — cukup operator-approve/operator-revoke.
     Route::post('/internal/spklu/pln-splu-set-operator', [InternalSpkluCurationController::class, 'setOperator'])
         ->middleware('throttle:60,1');
 

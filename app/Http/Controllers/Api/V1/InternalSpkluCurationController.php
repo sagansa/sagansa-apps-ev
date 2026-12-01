@@ -7,15 +7,16 @@ use App\Models\OperatorDataDisetujui;
 use App\Models\PlnSpluOperatorMatch;
 use App\Models\PlnSpluPoint;
 use App\Services\CanonicalStationHydrateService;
-use App\Services\PlnSpluSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Kurasi titik pln_splu (spec 2026-12-01): approve/reject bulk, perbaikan
- * manual operator UNKNOWN, dan daftar pending untuk panel Mission Control.
- * Auth = bearer SPKLU_INGEST_TOKEN (pola InternalSpkluIngestController).
+ * Kurasi pln_splu PER PROVIDER (REVISI spec 2026-12-01): perbaikan manual
+ * operator UNKNOWN, daftar titik untuk panel Mission Control, dan toggle
+ * approval per operator (menentukan serving via SpkluServing). Endpoint
+ * approve/reject per titik DIHAPUS — status_persetujuan bukan lagi syarat
+ * serving. Auth = bearer SPKLU_INGEST_TOKEN (pola InternalSpkluIngestController).
  */
 class InternalSpkluCurationController extends Controller
 {
@@ -85,51 +86,6 @@ class InternalSpkluCurationController extends Controller
         ]);
     }
 
-    public function approve(Request $request, PlnSpluSyncService $sync): JsonResponse
-    {
-        if (($gagal = $this->autorisasi($request)) !== null) {
-            return $gagal;
-        }
-
-        $ids = (array) $request->input('ids', []);
-        if ($ids === []) {
-            throw ValidationException::withMessages(['ids' => 'ids wajib diisi.']);
-        }
-
-        PlnSpluPoint::query()->whereIn('external_id', $ids)->update([
-            'status_persetujuan' => PlnSpluPoint::STATUS_APPROVED,
-            'disetujui_pada' => now(),
-            'disetujui_oleh' => (string) $request->input('oleh', 'mission-control'),
-            'catatan' => $request->input('catatan'),
-        ]);
-        $hydrate = $sync->hydrateApproved();
-
-        return response()->json(['status' => 'ok', 'approved' => count($ids), 'hydrate' => $hydrate]);
-    }
-
-    public function reject(Request $request, PlnSpluSyncService $sync): JsonResponse
-    {
-        if (($gagal = $this->autorisasi($request)) !== null) {
-            return $gagal;
-        }
-
-        $ids = (array) $request->input('ids', []);
-        $catatan = trim((string) $request->input('catatan'));
-        if ($ids === [] || $catatan === '') {
-            throw ValidationException::withMessages([
-                'ids' => 'ids wajib diisi.', 'catatan' => 'catatan wajib saat reject.',
-            ]);
-        }
-
-        PlnSpluPoint::query()->whereIn('external_id', $ids)->update([
-            'status_persetujuan' => PlnSpluPoint::STATUS_REJECTED,
-            'catatan' => $catatan,
-        ]);
-        $hydrate = $sync->hydrateApproved();
-
-        return response()->json(['status' => 'ok', 'rejected' => count($ids), 'hydrate' => $hydrate]);
-    }
-
     public function setOperator(Request $request): JsonResponse
     {
         if (($gagal = $this->autorisasi($request)) !== null) {
@@ -165,7 +121,20 @@ class InternalSpkluCurationController extends Controller
         $match = PlnSpluOperatorMatch::query()
             ->selectRaw('operator, COUNT(*) AS jumlah')->groupBy('operator')->pluck('jumlah', 'operator');
 
-        $operator = collect($native->keys())->merge($match->keys())->unique()->sort()->values();
+        // REVISI per-provider: jumlah titik pln_splu per operator — dari
+        // canonical (provider_name = kolom yang di-gate serving) supaya
+        // angka panel = efek serving aktual. Tanpa provider → 'UNKNOWN'.
+        $ekspresiSplu = "COALESCE(NULLIF(provider_name,''), 'UNKNOWN')";
+        $plnSplu = ChargingStation::query()
+            ->where('source', CanonicalStationHydrateService::SOURCE_PLN_SPLU)
+            ->selectRaw("$ekspresiSplu AS operator, COUNT(*) AS jumlah")
+            ->groupByRaw($ekspresiSplu)
+            ->pluck('jumlah', 'operator');
+
+        $operator = collect($native->keys())
+            ->merge($match->keys())
+            ->merge($plnSplu->keys())
+            ->unique()->sort()->values();
         $disetujui = OperatorDataDisetujui::query()->pluck('operator_name')->all();
 
         return response()->json([
@@ -174,6 +143,7 @@ class InternalSpkluCurationController extends Controller
                 'operator' => $op,
                 'titik_native' => (int) ($native[$op] ?? 0),
                 'match_pln_splu' => (int) ($match[$op] ?? 0),
+                'titik_pln_splu' => (int) ($plnSplu[$op] ?? 0),
                 'disetujui' => in_array($op, $disetujui, true),
             ])->values(),
         ]);

@@ -10,11 +10,13 @@ use Illuminate\Validation\ValidationException;
 /**
  * Ingest snapshot pln_splu (data/spklu_points_pln_splu.json) ke STAGING
  * ber-approval. Berbeda dari adaptor fetch lain:
- *  - TANPA prune: registry approval kumulatif — titik yang hilang dari
- *    snapshot tetap tersimpan; de-listing hanya via reject manual.
- *  - Baris baru selalu 'pending'; baris 'approved'/'rejected' hanya dapat
- *    update konten (status + metadata kurasi dipertahankan).
- *  - Hydration terpisah (hydrateApproved) — hanya 'approved' masuk kanonik.
+ *  - TANPA prune: registry titik kumulatif — titik yang hilang dari
+ *    snapshot tetap tersimpan (arsip kurasi).
+ *  - Baris baru selalu 'pending' (jejak kurasi lama); baris yang sudah
+ *    ber-status hanya dapat update konten (status + metadata dipertahankan).
+ *  - Hydration terpisah (hydrateCanonical) — SEMUA titik valid masuk
+ *    kanonik (REVISI 2026-12-01); filter per provider terjadi di serving
+ *    (SpkluServing::applyComposition), bukan di hydration.
  */
 class PlnSpluSyncService
 {
@@ -99,14 +101,14 @@ class PlnSpluSyncService
         return $stats;
     }
 
-    public function hydrateApproved(): array
+    public function hydrateCanonical(): array
     {
         return $this->hydrateService->hydrateFromPlnSplu();
     }
 
-    /** Satu chain untuk command & endpoint: import staging → hydrate approved. */
+    /** Satu chain untuk command & endpoint: import staging → hydrate canonical. */
     public function sync(array $snapshot): array
     {
-        return ['import' => $this->importStaging($snapshot), 'hydrate' => $this->hydrateApproved()];
+        return ['import' => $this->importStaging($snapshot), 'hydrate' => $this->hydrateCanonical()];
     }
 }
