@@ -288,6 +288,7 @@ class InternalSpkluIngestController extends Controller
         return response()->json([
             'status' => 'ok',
             'import' => $summary['import'],
+            'hydrate' => $summary['hydrate'],
         ]);
     }
 

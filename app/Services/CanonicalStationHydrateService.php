@@ -12,6 +12,7 @@ use App\Models\OpenchargemapPoi;
 use App\Models\PlnChargerLocation;
 use App\Models\PlnChargerLocationDetail;
 use App\Models\PlnEsdmStationMatch;
+use App\Models\PlnSpluPoint;
 use App\Models\Provider;
 use App\Models\VoltronPoint;
 use App\Models\TerraChargePoint;
@@ -66,6 +67,8 @@ class CanonicalStationHydrateService
     public const SOURCE_INVI = 'invi';
 
     public const SOURCE_BUZZ_ID = 'buzz_id';
+
+    public const SOURCE_PLN_SPLU = 'pln_splu';
 
     /** Sumber adaptor fetch yang di-serving (lihat SpkluServing::applyComposition). */
     public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_INVI, self::SOURCE_BUZZ_ID];
@@ -1409,6 +1412,69 @@ class CanonicalStationHydrateService
     }
 
     /**
+     * Hydrate titik pln_splu BER-STATUS APPROVED saja (spec kurasi
+     * 2026-12-01). Pending/rejected tidak pernah menjadi canonical;
+     * reject setelah approve memicu prune baris canonical-nya.
+     *
+     * @return array{processed: int, created: int, updated: int, unchanged: int, skipped: int, chargers: int, pruned: int}
+     */
+    public function hydrateFromPlnSplu(): array
+    {
+        $points = PlnSpluPoint::query()
+            ->where('status_persetujuan', PlnSpluPoint::STATUS_APPROVED)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->orderBy('id')
+            ->get();
+
+        $stats = ['processed' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'chargers' => 0, 'pruned' => 0];
+        $aktif = [];
+
+        DB::connection('ev')->transaction(function () use ($points, &$stats, &$aktif): void {
+            foreach ($points as $point) {
+                $stats['processed']++;
+
+                $data = $this->buildPlnSpluStationData($point);
+                if ($data === null) {
+                    $stats['skipped']++;
+
+                    continue;
+                }
+
+                [$station, $masterChanged] = $this->upsertCanonicalStation(
+                    self::SOURCE_PLN_SPLU,
+                    $point->external_id,
+                    $data
+                );
+                $stats[$station->wasRecentlyCreated
+                    ? 'created'
+                    : ($masterChanged ? 'updated' : 'unchanged')]++;
+
+                [$chargersWritten, $chargersChanged] = $this->replacePlnSpluChargersIfChanged($station, $point);
+                if ($chargersChanged) {
+                    $stats['chargers'] += $chargersWritten;
+                }
+                if ($chargersChanged && ! $station->wasRecentlyCreated) {
+                    $station->touch();
+                }
+
+                $aktif[] = $point->external_id;
+            }
+
+            // Canonical pln_splu SEPENUHNYA turunan staging approved: bila
+            // tidak ada titik approved (mis. reject terakhir), semua baris
+            // canonical source ini di-prune.
+            $prune = ChargingStation::query()->where('source', self::SOURCE_PLN_SPLU);
+            if ($aktif !== []) {
+                $prune->whereNotIn('source_station_id', $aktif);
+            }
+            $stats['pruned'] = $prune->delete();
+        });
+
+        return $stats;
+    }
+
+    /**
      * Hydrate stasiun Terra Charge (terra_charge_points) ke charging_stations
      * (source='terra_charge'). Pola sama dgn hydrateFromVoltron.
      *
@@ -1887,6 +1953,65 @@ class CanonicalStationHydrateService
     }
 
     /**
+     * Bangun data kanonik untuk satu titik pln_splu. Return null bila tidak
+     * layak di-serving (tanpa nama / tanpa konektor valid). Operator efektif
+     * (manual menang atas raw) menjadi provider via resolver yang sama.
+     */
+    private function buildPlnSpluStationData(PlnSpluPoint $point): ?array
+    {
+        $namaLokasi = trim((string) $point->nama);
+        if ($namaLokasi === '') {
+            return null;
+        }
+
+        $rows = $this->chargerGroups($point->konektor);
+        $totalKonektor = (int) array_sum(array_map(fn ($row) => $row['jumlah_konektor'], $rows));
+        if ($totalKonektor === 0) {
+            return null;
+        }
+
+        $primaryType = $this->resolvePrimaryTypeCharge(
+            array_map(fn ($row) => $row['type_charge'], $rows)
+        );
+
+        $counts = $this->availabilityCounts($point->konektor);
+
+        [$providerId, $providerName] = $this->resolveVoltronProvider($point->operator_efektif);
+
+        return [
+            'nama_lokasi' => $namaLokasi,
+            'alamat' => $point->alamat,
+            'latitude' => $point->latitude,
+            'longitude' => $point->longitude,
+            'kode_provinsi' => null, // Charge.IN tidak menyediakan kode BPS
+            'provinsi' => $this->normalizeOcmRegion($point->provinsi),
+            'kabupaten_kota' => $this->normalizeOcmRegion($point->kota),
+            'kategori_tol' => null,
+            'kategori_lokasi' => null,
+            'toll_category' => $this->resolveTollCategory(null, $namaLokasi, $point->alamat),
+            'location_category' => $this->resolveLocationCategory(null, $namaLokasi, $point->alamat),
+            'type_charge' => $primaryType,
+            'watt' => $primaryType !== null ? (self::TYPE_CHARGE_WATT[$primaryType] ?? null) : null,
+            'total_charger' => count($rows),
+            'total_konektor' => $totalKonektor,
+            'nama_badan_usaha' => $point->operator_efektif,
+            'provider_id' => $providerId,
+            'provider_name' => $providerName,
+            'harga_pengisian' => null, // Charge.IN tidak menyediakan tarif
+            'harga_layanan' => null,
+            'availability_level' => $this->computeAvailabilityLevel(
+                $counts['available'], 0, $counts['charging'], $totalKonektor
+            ),
+            'available_count' => $counts['available'],
+            'charging_count' => $counts['charging'],
+            'finishing_count' => 0,
+            'status_updated_at' => $point->diambil_pada,
+            'country_code' => 'ID',
+            'raw_payload' => $point->raw_payload ?? ['external_id' => $point->external_id],
+        ];
+    }
+
+    /**
      * Bangun data kanonik untuk satu titik Terra Charge. Return null bila tidak
      * layak di-serving (tanpa nama / tanpa konektor valid).
      */
@@ -2099,7 +2224,29 @@ class CanonicalStationHydrateService
      */
     private function replaceVoltronChargersIfChanged(ChargingStation $canonical, VoltronPoint $point): array
     {
-        $desired = $this->buildDesiredVoltronChargers($point);
+        return $this->replaceChargersFromKonektorIfChanged($canonical, $point->konektor);
+    }
+
+    /**
+     * Replace child charger pln_splu — konektor snapshot berbentuk sama
+     * dengan Voltron (nama, daya_kw, jumlah, status).
+     *
+     * @return array{0: int, 1: bool}
+     */
+    private function replacePlnSpluChargersIfChanged(ChargingStation $canonical, PlnSpluPoint $point): array
+    {
+        return $this->replaceChargersFromKonektorIfChanged($canonical, $point->konektor);
+    }
+
+    /**
+     * Replace child charger generik dari snapshot konektor HANYA bila
+     * berbeda — identik → nol penulisan (idempoten).
+     *
+     * @return array{0: int, 1: bool}
+     */
+    private function replaceChargersFromKonektorIfChanged(ChargingStation $canonical, $konektor): array
+    {
+        $desired = $this->buildDesiredChargersFromKonektor($konektor);
 
         if ($this->buildExistingChargerSnapshot($canonical) == $desired) {
             return [count($desired), false];
@@ -2124,9 +2271,19 @@ class CanonicalStationHydrateService
      */
     private function buildDesiredVoltronChargers(VoltronPoint $point): array
     {
+        return $this->buildDesiredChargersFromKonektor($point->konektor);
+    }
+
+    /**
+     * Charger box kanonik dari snapshot konektor (bentuk Voltron/pln_splu).
+     *
+     * @return list<array{charger: array<string, mixed>}>
+     */
+    private function buildDesiredChargersFromKonektor($konektor): array
+    {
         $desired = [];
 
-        foreach ($this->chargerGroups($point->konektor) as $row) {
+        foreach ($this->chargerGroups($konektor) as $row) {
             $desired[] = [
                 'charger' => [
                     'source_charger_id' => null,
@@ -2143,7 +2300,7 @@ class CanonicalStationHydrateService
                     'harga_pengisian' => null,
                     'harga_layanan' => null,
                 ],
-                'connectors' => [], // plug individual tidak di-tracking snapshot Voltron
+                'connectors' => [], // plug individual tidak di-tracking snapshot
             ];
         }
 
