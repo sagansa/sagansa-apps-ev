@@ -102,6 +102,13 @@ Route::prefix('v1')->group(function () {
     Route::post('/internal/spklu/operator-revoke', [InternalSpkluCurationController::class, 'operatorRevoke'])
         ->middleware('throttle:60,1');
 
+    // Task E (Revisi 2): pemicu match-master & match-operator — Mission
+    // Control menjalankan ulang match TANPA SSH (radius_m/sim_pct opsional).
+    Route::post('/internal/spklu/match-master', [InternalSpkluCurationController::class, 'matchMaster'])
+        ->middleware('throttle:60,1');
+    Route::post('/internal/spklu/match-operator', [InternalSpkluCurationController::class, 'matchOperator'])
+        ->middleware('throttle:60,1');
+
     // OpenChargeMap nearby — serve lokal + auto-harvest titik baru (lazy-sync)
     Route::get('/ocm/nearby', [OcmNearbyController::class, 'nearby']);
 

@@ -9,6 +9,8 @@ use App\Models\PlnSpluPoint;
 use App\Models\Provider;
 use App\Models\ProviderAlias;
 use App\Services\CanonicalStationHydrateService;
+use App\Services\PlnSpluMasterMatchService;
+use App\Services\PlnSpluOperatorMatchService;
 use App\Services\PlnSpluSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -290,5 +292,42 @@ class InternalSpkluCurationController extends Controller
         OperatorDataDisetujui::where('operator_name', $operator)->delete();
 
         return response()->json(['status' => 'ok', 'operator' => $operator, 'disetujui' => false]);
+    }
+
+    /**
+     * Task E (Revisi 2): pemicu internal match-master — rebuild penuh
+     * PlnSpluMasterMatch (pln ↔ pln_splu) tanpa SSH. Parameter radius_m /
+     * sim_pct opsional, default mengikuti default service.
+     */
+    public function matchMaster(Request $request): JsonResponse
+    {
+        if (($gagal = $this->autorisasi($request)) !== null) {
+            return $gagal;
+        }
+
+        $stats = app(PlnSpluMasterMatchService::class)->match(
+            (int) $request->input('radius_m', 150),
+            (int) $request->input('sim_pct', 85),
+        );
+
+        return response()->json(['status' => 'ok', 'match_master' => $stats]);
+    }
+
+    /**
+     * Task E (Revisi 2): pemicu internal match-operator — rebuild penuh
+     * PlnSpluOperatorMatch (fetch ↔ pln_splu) tanpa SSH.
+     */
+    public function matchOperator(Request $request): JsonResponse
+    {
+        if (($gagal = $this->autorisasi($request)) !== null) {
+            return $gagal;
+        }
+
+        $stats = app(PlnSpluOperatorMatchService::class)->match(
+            (int) $request->input('radius_m', 150),
+            (int) $request->input('sim_pct', 85),
+        );
+
+        return response()->json(['status' => 'ok', 'match_operator' => $stats]);
     }
 }
