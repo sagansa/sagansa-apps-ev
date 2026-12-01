@@ -24,7 +24,12 @@ class SpkluCanonicalApiTest extends TestCase
     {
         parent::setUp();
 
-        config(['spklu.serving_source' => CanonicalStationHydrateService::SOURCE_ESDM]);
+        config([
+            'spklu.serving_source' => CanonicalStationHydrateService::SOURCE_ESDM,
+            // Test ini menguji kontrak serving ESDM; buka gate yang kini
+            // default-nya mengecualikan ESDM dari serving.
+            'spklu.esdm_in_serving' => true,
+        ]);
     }
 
     public function test_index_serves_canonical_stations_with_mobile_contract_shape(): void
