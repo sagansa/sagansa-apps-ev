@@ -1966,9 +1966,6 @@ class CanonicalStationHydrateService
 
         $rows = $this->chargerGroups($point->konektor);
         $totalKonektor = (int) array_sum(array_map(fn ($row) => $row['jumlah_konektor'], $rows));
-        if ($totalKonektor === 0) {
-            return null;
-        }
 
         $primaryType = $this->resolvePrimaryTypeCharge(
             array_map(fn ($row) => $row['type_charge'], $rows)

@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\DualSourceLocationController;
 use App\Http\Controllers\Api\V1\FuelPriceController;
 use App\Http\Controllers\Api\V1\HomeChargingDiscountController;
 use App\Http\Controllers\Api\V1\InternalSpkluIngestController;
+use App\Http\Controllers\Api\V1\InternalSpkluCurationController;
 use App\Http\Controllers\Api\V1\LocationCategoryController;
 use App\Http\Controllers\Api\V1\LocationReportController;
 use App\Http\Controllers\Api\V1\MonetizationController;
@@ -83,6 +84,15 @@ Route::prefix('v1')->group(function () {
 
     Route::post('/internal/spklu/pln-splu-import', [InternalSpkluIngestController::class, 'storePlnSplu'])
         ->middleware('throttle:10,1');
+
+    Route::get('/internal/spklu/pln-splu-pending', [InternalSpkluCurationController::class, 'pendingList'])
+        ->middleware('throttle:60,1');
+    Route::post('/internal/spklu/pln-splu-approve', [InternalSpkluCurationController::class, 'approve'])
+        ->middleware('throttle:60,1');
+    Route::post('/internal/spklu/pln-splu-reject', [InternalSpkluCurationController::class, 'reject'])
+        ->middleware('throttle:60,1');
+    Route::post('/internal/spklu/pln-splu-set-operator', [InternalSpkluCurationController::class, 'setOperator'])
+        ->middleware('throttle:60,1');
 
     // OpenChargeMap nearby — serve lokal + auto-harvest titik baru (lazy-sync)
     Route::get('/ocm/nearby', [OcmNearbyController::class, 'nearby']);
