@@ -7,6 +7,7 @@ use App\Models\OperatorDataDisetujui;
 use App\Models\PlnSpluOperatorMatch;
 use App\Services\CanonicalStationHydrateService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Shared query & marker helpers untuk SPKLU serving.
@@ -52,6 +53,12 @@ class SpkluServing
 
         // Presedensi operator: kembaran pln_splu yang ter-match ke operator
         // fetch yang datanya SUDAH disetujui di-exclude — baris fetch menang.
+        // Guard migrasi: bila tabel kurasi belum ada (kode ter-deploy sebelum
+        // `php artisan migrate`), lewati presedensi — jangan 500-kan serving.
+        if (! Schema::connection('ev')->hasTable('operator_data_disetujui')) {
+            return $hasil;
+        }
+
         $operatorDisetujui = OperatorDataDisetujui::query()->pluck('operator_name');
         if ($operatorDisetujui->isNotEmpty()) {
             $terMatch = PlnSpluOperatorMatch::query()
