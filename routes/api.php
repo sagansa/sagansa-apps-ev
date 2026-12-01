@@ -96,6 +96,9 @@ Route::prefix('v1')->group(function () {
         ->middleware('throttle:60,1');
     Route::post('/internal/spklu/operator-approve', [InternalSpkluCurationController::class, 'operatorApprove'])
         ->middleware('throttle:60,1');
+    // Task B (alias penyamaan ejaan): upsert alias → re-hydrate canonical.
+    Route::post('/internal/spklu/operator-alias', [InternalSpkluCurationController::class, 'operatorAlias'])
+        ->middleware('throttle:60,1');
     Route::post('/internal/spklu/operator-revoke', [InternalSpkluCurationController::class, 'operatorRevoke'])
         ->middleware('throttle:60,1');
 

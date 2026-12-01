@@ -15,6 +15,7 @@ use App\Models\PlnEsdmStationMatch;
 use App\Models\PlnSpluMasterMatch;
 use App\Models\PlnSpluPoint;
 use App\Models\Provider;
+use App\Models\ProviderAlias;
 use App\Models\VoltronPoint;
 use App\Models\TerraChargePoint;
 use App\Models\EchargeIntlPoint;
@@ -1417,9 +1418,12 @@ class CanonicalStationHydrateService
      * kurasi dilakukan PER PROVIDER di lapisan serving (gate
      * operator_data_disetujui, lihat SpkluServing::applyComposition), bukan
      * per titik. `status_persetujuan` tidak lagi menjadi syarat hydration —
-     * kolom tetap ada di staging sebagai jejak kurasi lama. Titik tanpa
-     * operator → provider 'UNKNOWN' (auto-create), praktis tak pernah
-     * dilayani sampai di-set manual lalu providernya di-approve.
+     * kolom tetap ada di staging sebagai jejak kurasi lama. REVISI 2026-12-01
+     * (Task B, approval-gated): hydration TIDAK auto-create Provider —
+     * provider baru hanya lahir lewat operator-approve (satu pintu);
+     * titik providernya belum ada → provider_id null, provider_name tetap
+     * string operator (gate serving match di nama). Operator efektif
+     * di-mapping alias → nama resmi sebelum resolusi provider.
      *
      * @return array{processed: int, created: int, updated: int, unchanged: int, skipped: int, chargers: int, pruned: int}
      */
@@ -1438,11 +1442,18 @@ class CanonicalStationHydrateService
         // (kategori_tol/kategori_lokasi/provinsi/kota diwarisi saat hydrate).
         $masterByExternalId = $this->prefetchPlnSpluMasters();
 
-        DB::connection('ev')->transaction(function () use ($points, $masterByExternalId, &$stats, &$aktif): void {
+        // Alias penyamaan ejaan: prefetch sekali di awal — alias → nama resmi.
+        $aliasByOperator = $this->prefetchProviderAliases();
+
+        DB::connection('ev')->transaction(function () use ($points, $masterByExternalId, $aliasByOperator, &$stats, &$aktif): void {
             foreach ($points as $point) {
                 $stats['processed']++;
 
-                $data = $this->buildPlnSpluStationData($point, $masterByExternalId[$point->external_id] ?? null);
+                $data = $this->buildPlnSpluStationData(
+                    $point,
+                    $masterByExternalId[$point->external_id] ?? null,
+                    $aliasByOperator
+                );
                 if ($data === null) {
                     $stats['skipped']++;
 
@@ -1508,6 +1519,36 @@ class CanonicalStationHydrateService
         }
 
         return $out;
+    }
+
+    /**
+     * Prefetch alias provider sekali di awal hydrate — delegasi ke
+     * ProviderAlias::petaAlias() (normalisasi lowercase-trim + guard hasTable).
+     *
+     * @return array<string, string>
+     */
+    private function prefetchProviderAliases(): array
+    {
+        return ProviderAlias::petaAlias();
+    }
+
+    /**
+     * Provider jalur pln_splu — APPROVAL-GATED (Task B): lookup by nama
+     * saja, TIDAK auto-create (voltron/terra dsb. tetap auto-create via
+     * resolveVoltronProvider). Belum ada providernya → [null, nama]:
+     * provider_id null tidak menghalangi gate serving (match provider_name)
+     * dan menyembunyikan provider dari /providers sampai di-approve
+     * (operator-approve = satu pintu lahirnya Provider baru).
+     *
+     * @return array{0: string|null, 1: string}
+     */
+    private function resolvePlnSpluProvider(?string $operator): array
+    {
+        $nama = trim((string) $operator) ?: 'UNKNOWN';
+
+        $provider = Provider::query()->where('name', $nama)->first();
+
+        return [$provider?->id, $nama];
     }
 
     /**
@@ -2001,7 +2042,7 @@ class CanonicalStationHydrateService
      * diwarisi — nilai master menang hanya bila terisi; tanpa match,
      * kategori_tol fallback heuristik rest-area dari nama/alamat.
      */
-    private function buildPlnSpluStationData(PlnSpluPoint $point, ?ChargingStation $master = null): ?array
+    private function buildPlnSpluStationData(PlnSpluPoint $point, ?ChargingStation $master = null, array $aliasByOperator = []): ?array
     {
         $namaLokasi = trim((string) $point->nama);
         if ($namaLokasi === '') {
@@ -2017,7 +2058,10 @@ class CanonicalStationHydrateService
 
         $counts = $this->availabilityCounts($point->konektor);
 
-        [$providerId, $providerName] = $this->resolveVoltronProvider($point->operator_efektif);
+        // Alias penyamaan ejaan dipetakan SEBELUM resolusi provider —
+        // provider_id/provider_name/nama_badan_usaha memakai nama resmi.
+        $operatorResmi = ProviderAlias::resolveName($aliasByOperator, $point->operator_efektif);
+        [$providerId, $providerName] = $this->resolvePlnSpluProvider($operatorResmi);
 
         // Default dari titik; master ter-match menimpa bila terisi.
         $kategoriTol = null;
@@ -2054,7 +2098,7 @@ class CanonicalStationHydrateService
             'watt' => $primaryType !== null ? (self::TYPE_CHARGE_WATT[$primaryType] ?? null) : null,
             'total_charger' => count($rows),
             'total_konektor' => $totalKonektor,
-            'nama_badan_usaha' => $point->operator_efektif,
+            'nama_badan_usaha' => $operatorResmi,
             'provider_id' => $providerId,
             'provider_name' => $providerName,
             'harga_pengisian' => null, // Charge.IN tidak menyediakan tarif

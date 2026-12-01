@@ -6,9 +6,13 @@ use App\Models\ChargingStation;
 use App\Models\OperatorDataDisetujui;
 use App\Models\PlnSpluOperatorMatch;
 use App\Models\PlnSpluPoint;
+use App\Models\Provider;
+use App\Models\ProviderAlias;
 use App\Services\CanonicalStationHydrateService;
+use App\Services\PlnSpluSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -17,6 +21,12 @@ use Illuminate\Validation\ValidationException;
  * approval per operator (menentukan serving via SpkluServing). Endpoint
  * approve/reject per titik DIHAPUS — status_persetujuan bukan lagi syarat
  * serving. Auth = bearer SPKLU_INGEST_TOKEN (pola InternalSpkluIngestController).
+ *
+ * Task B (approval-gated + alias): operator-approve = SATU PINTU lahirnya
+ * Provider baru (hydration pln_splu tidak lagi auto-create); alias
+ * penyamaan ejaan dipakai grouping operator-data, approve (approve alias =
+ * approve provider kanonik), dan endpoint operator-alias (upsert alias +
+ * pemicu re-hydrate canonical).
  */
 class InternalSpkluCurationController extends Controller
 {
@@ -131,6 +141,13 @@ class InternalSpkluCurationController extends Controller
             ->groupByRaw($ekspresiSplu)
             ->pluck('jumlah', 'operator');
 
+        // Task B: alias penyamaan ejaan — varian ter-grouping ke nama resmi
+        // WALAU canonical belum re-hydrate (angka panel = tampilan akhir).
+        $petaAlias = ProviderAlias::petaAlias();
+        $native = $this->terapkanAliasKeJumlah($native, $petaAlias);
+        $match = $this->terapkanAliasKeJumlah($match, $petaAlias);
+        $plnSplu = $this->terapkanAliasKeJumlah($plnSplu, $petaAlias);
+
         $operator = collect($native->keys())
             ->merge($match->keys())
             ->merge($plnSplu->keys())
@@ -165,12 +182,90 @@ class InternalSpkluCurationController extends Controller
             ]);
         }
 
+        // Task B: operator yang dikirim bisa jadi ALIAS — approve menunjuk
+        // provider KANONIK (nama resmi), bukan ejaan variannya.
+        $operator = ProviderAlias::resolveName(ProviderAlias::petaAlias(), $operator);
+        if (mb_strtoupper($operator) === 'UNKNOWN') {
+            throw ValidationException::withMessages([
+                'operator' => 'provider UNKNOWN tidak dapat disetujui — perbaiki titiknya via set-operator dahulu.',
+            ]);
+        }
+
+        // Approval-gated (Task B): provider baru HANYA lahir di sini —
+        // hydration pln_splu tidak lagi auto-create. Tanpa ini /providers
+        // tidak pernah menampilkan provider baru (count via provider_id).
+        Provider::firstOrCreate(['name' => $operator], ['status' => 1]);
+
         OperatorDataDisetujui::updateOrCreate(
             ['operator_name' => $operator],
             ['disetujui_pada' => now()],
         );
 
         return response()->json(['status' => 'ok', 'operator' => $operator, 'disetujui' => true]);
+    }
+
+    /**
+     * Task B: daftarkan/perbarui alias penyamaan ejaan provider
+     * (`alias` = ejaan varian → `operator` = nama resmi), lalu re-hydrate
+     * canonical pln_splu agar baris terlanjur bernama lama ikut pindah ke
+     * nama resmi (provider_name = kolom gate serving).
+     */
+    public function operatorAlias(Request $request): JsonResponse
+    {
+        if (($gagal = $this->autorisasi($request)) !== null) {
+            return $gagal;
+        }
+
+        $alias = trim((string) $request->input('alias'));
+        $operator = trim((string) $request->input('operator'));
+        if ($alias === '' || $operator === '') {
+            throw ValidationException::withMessages([
+                'alias' => 'alias wajib diisi.', 'operator' => 'operator wajib diisi.',
+            ]);
+        }
+
+        // Guard UNKNOWN (presedensi 800ba2c): alias dari/ke UNKNOWN akan
+        // mass-rename semua titik tanpa operator ke satu provider saat
+        // approve — larang di pintu alias.
+        foreach ([$alias, $operator] as $nilai) {
+            if (mb_strtoupper($nilai) === 'UNKNOWN') {
+                throw ValidationException::withMessages([
+                    'alias' => 'UNKNOWN tidak boleh dipakai sebagai alias/operator — perbaiki titiknya via set-operator dahulu.',
+                    'operator' => 'UNKNOWN tidak boleh dipakai sebagai alias/operator — perbaiki titiknya via set-operator dahulu.',
+                ]);
+            }
+        }
+
+        ProviderAlias::updateOrCreate(
+            ['alias' => $alias],
+            ['provider_name' => $operator],
+        );
+
+        $hydrate = app(PlnSpluSyncService::class)->hydrateCanonical();
+
+        return response()->json([
+            'status' => 'ok', 'alias' => $alias, 'operator' => $operator, 'hydrate' => $hydrate,
+        ]);
+    }
+
+    /**
+     * Gabungkan jumlah per operator ejaan varian ke nama resminya (peta
+     * alias lowercase-trim — lookup case-insensitive).
+     *
+     * @param  Collection<string, int|string>  $jumlahPerOperator
+     * @param  array<string, string>  $petaAlias
+     * @return Collection<string, int>
+     */
+    private function terapkanAliasKeJumlah(Collection $jumlahPerOperator, array $petaAlias): Collection
+    {
+        $gabungan = [];
+
+        foreach ($jumlahPerOperator as $operator => $jumlah) {
+            $resmi = ProviderAlias::resolveName($petaAlias, (string) $operator);
+            $gabungan[$resmi] = ($gabungan[$resmi] ?? 0) + (int) $jumlah;
+        }
+
+        return collect($gabungan);
     }
 
     public function operatorRevoke(Request $request): JsonResponse
