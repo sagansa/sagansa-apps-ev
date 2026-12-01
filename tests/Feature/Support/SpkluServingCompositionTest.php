@@ -73,4 +73,37 @@ class SpkluServingCompositionTest extends TestCase
 
         $this->assertSame(1, SpkluServing::baseQuery()->count());
     }
+
+    public function test_esdm_keluar_dari_serving_secara_default(): void
+    {
+        foreach (['esdm', 'pln', 'voltron'] as $sumber) {
+            $this->station($sumber, "Stasiun $sumber");
+        }
+
+        $sumber = SpkluServing::baseQuery()->pluck('source')->all();
+
+        $this->assertContains('pln', $sumber);
+        $this->assertContains('voltron', $sumber);
+        $this->assertNotContains('esdm', $sumber); // default: esdm didrop
+    }
+
+    public function test_esdm_tetap_keluar_saat_serving_source_esdm_dan_gate_tertutup(): void
+    {
+        config(['spklu.serving_source' => 'esdm']);
+        $this->station('esdm', 'Stasiun ESDM');
+        $this->station('voltron', 'Stasiun Voltron');
+
+        $sumber = SpkluServing::baseQuery()->pluck('source')->all();
+
+        $this->assertNotContains('esdm', $sumber);
+        $this->assertContains('voltron', $sumber);
+    }
+
+    public function test_esdm_kembali_bila_gate_dibuka(): void
+    {
+        config(['spklu.serving_source' => 'esdm', 'spklu.esdm_in_serving' => true]);
+        $this->station('esdm', 'Stasiun ESDM');
+
+        $this->assertContains('esdm', SpkluServing::baseQuery()->pluck('source')->all());
+    }
 }

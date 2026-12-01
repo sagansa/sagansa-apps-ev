@@ -30,7 +30,7 @@ class SpkluServing
         $serving = config('spklu.serving_source');
         $prefixes = (array) config('spklu.pln_slice_prefixes', []);
 
-        return $query->where(function ($q) use ($serving, $prefixes) {
+        $hasil = $query->where(function ($q) use ($serving, $prefixes) {
             $q->where(function ($utama) use ($serving, $prefixes) {
                 $utama->where('source', $serving);
                 foreach ($prefixes as $prefix) {
@@ -41,6 +41,14 @@ class SpkluServing
                 $q->orWhere('source', $sumberFetch);
             }
         });
+
+        // ESDM keluar dari serving sampai proses pemeriksaan data selesai
+        // (reversible via config; data tidak dihapus).
+        if (! config('spklu.esdm_in_serving', false)) {
+            $hasil->where('source', '!=', CanonicalStationHydrateService::SOURCE_ESDM);
+        }
+
+        return $hasil;
     }
 
     /**
