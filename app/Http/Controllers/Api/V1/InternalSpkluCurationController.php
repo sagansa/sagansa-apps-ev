@@ -159,6 +159,11 @@ class InternalSpkluCurationController extends Controller
         if ($operator === '') {
             throw ValidationException::withMessages(['operator' => 'operator wajib diisi.']);
         }
+        if (mb_strtoupper($operator) === 'UNKNOWN') {
+            throw ValidationException::withMessages([
+                'operator' => 'provider UNKNOWN tidak dapat disetujui — perbaiki titiknya via set-operator dahulu.',
+            ]);
+        }
 
         OperatorDataDisetujui::updateOrCreate(
             ['operator_name' => $operator],

@@ -96,4 +96,17 @@ class InternalPlnSpluOperatorToggleTest extends TestCase
         $this->postJson('/api/v1/internal/spklu/operator-approve', ['operator' => 'HVT'])
             ->assertStatus(401);
     }
+
+    public function test_approve_provider_unknown_ditolak_422(): void
+    {
+        // Guard: provider UNKNOWN adalah antrean perbaikan manual — tidak boleh
+        // approvable (approve-nya akan mass-unhide semua titik tanpa operator).
+        foreach (['UNKNOWN', 'unknown'] as $operator) {
+            $this->postJson('/api/v1/internal/spklu/operator-approve', ['operator' => $operator], [
+                'Authorization' => 'Bearer rahasia-ingest',
+            ])->assertStatus(422)->assertJsonValidationErrors('operator');
+        }
+
+        $this->assertSame(0, OperatorDataDisetujui::count());
+    }
 }
