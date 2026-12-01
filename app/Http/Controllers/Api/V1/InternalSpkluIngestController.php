@@ -6,6 +6,7 @@ use App\Services\BuzzIdSyncService;
 use App\Services\EchargeIntlSyncService;
 use App\Services\InviSyncService;
 use App\Services\IgreenSyncService;
+use App\Services\PlnSpluSyncService;
 use App\Services\TerraChargeSyncService;
 use App\Services\VoltronSyncService;
 use Illuminate\Http\JsonResponse;
@@ -251,6 +252,42 @@ class InternalSpkluIngestController extends Controller
             'status' => 'ok',
             'import' => $summary['import'],
             'hydrate' => $summary['hydrate'],
+        ]);
+    }
+
+    public function storePlnSplu(Request $request, PlnSpluSyncService $service): JsonResponse
+    {
+        if (($gagal = $this->autorisasi($request)) !== null) {
+            return $gagal;
+        }
+
+        $snapshot = $request->json()->all();
+        if (! is_array($snapshot) || ! isset($snapshot['points']) || ! is_array($snapshot['points'])) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'body harus snapshot {"metadata":..., "points":[]}',
+            ], 422);
+        }
+
+        try {
+            $summary = $service->sync($snapshot);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'snapshot ditolak',
+                'detail' => $e->errors(),
+            ], 422);
+        } catch (\Carbon\Exceptions\InvalidFormatException $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'snapshot ditolak',
+                'detail' => ['metadata.diambil_pada' => 'bukan tanggal valid'],
+            ], 422);
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'import' => $summary['import'],
         ]);
     }
 

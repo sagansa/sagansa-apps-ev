@@ -99,14 +99,12 @@ class PlnSpluSyncService
         return $stats;
     }
 
-    public function hydrateApproved(): array
-    {
-        return $this->hydrateService->hydrateFromPlnSplu();
-    }
-
-    /** Satu chain untuk command & endpoint: import staging → hydrate approved. */
+    /**
+     * Satu chain untuk command & endpoint: import staging.
+     * Hydration approved-only ditambahkan di Task 4 (hydrateFromPlnSplu).
+     */
     public function sync(array $snapshot): array
     {
-        return ['import' => $this->importStaging($snapshot), 'hydrate' => $this->hydrateApproved()];
+        return ['import' => $this->importStaging($snapshot)];
     }
 }
