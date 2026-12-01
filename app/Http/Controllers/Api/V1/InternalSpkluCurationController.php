@@ -56,13 +56,25 @@ class InternalSpkluCurationController extends Controller
                 $operator = (string) $request->string('operator');
                 $w->where('operator', $operator)->orWhere('operator_manual', $operator);
             }))
+            ->when($request->boolean('unknown'), fn ($qq) => $qq->where(function ($w) {
+                // Operator efektif = UNKNOWN: operator raw kosong/UNKNOWN dan
+                // tidak ada perbaikan manual (antrean perbaikan kurasi).
+                $w->where(function ($manual) {
+                    $manual->whereNull('operator_manual')->orWhere('operator_manual', '');
+                })->where(function ($raw) {
+                    $raw->whereNull('operator')->orWhere('operator', '')->orWhere('operator', 'UNKNOWN');
+                });
+            }))
             ->when($request->filled('q'), fn ($qq) => $qq->where(function ($w) use ($request) {
                 $kata = '%'.(string) $request->string('q').'%';
                 $w->where('nama', 'like', $kata)->orWhere('alamat', 'like', $kata);
             }))
             ->orderBy('external_id');
 
-        $halaman = $query->paginate(15);
+        // per_page bisa diminta panel (maks 100) — antrean UNKNOWN diambil
+        // utuh dalam satu halaman tanpa kontrol paginasi di UI.
+        $perPage = min(100, max(1, (int) $request->input('per_page', 15)));
+        $halaman = $query->paginate($perPage);
         $data = collect($halaman->items())->map(fn (PlnSpluPoint $p) => [
             'external_id' => $p->external_id,
             'nama' => $p->nama,
@@ -92,6 +104,7 @@ class InternalSpkluCurationController extends Controller
                     })->count(),
             ],
             'data' => $data,
+            'per_page' => $perPage,
             'current_page' => $halaman->currentPage(),
             'last_page' => $halaman->lastPage(),
             'total' => $halaman->total(),

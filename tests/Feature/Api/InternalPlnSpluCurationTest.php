@@ -123,4 +123,21 @@ class InternalPlnSpluCurationTest extends TestCase
             $this->{$meth.'Json'}($uri, ['ids' => []])->assertStatus(401);
         }
     }
+
+    public function test_filter_unknown_dan_per_page(): void
+    {
+        // UNKNOWN = operator raw kosong + tanpa perbaikan manual.
+        $this->buat('71001', 'pending', null);
+        $this->buat('71002', 'pending', 'PLN');
+        $this->buat('71003', 'pending', null);
+        $this->buat('71004', 'approved', null);
+
+        $r = $this->getJson('/api/v1/internal/spklu/pln-splu-pending?status=pending&unknown=1&per_page=100', [
+            'Authorization' => 'Bearer rahasia-ingest',
+        ])->assertOk();
+
+        $ids = collect($r->json('data'))->pluck('external_id')->all();
+        $this->assertSame(['71001', '71003'], $ids);
+        $this->assertSame(100, $r->json('per_page'));
+    }
 }
