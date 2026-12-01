@@ -87,6 +87,20 @@ class InternalPlnSpluMatchEndpointsTest extends TestCase
         );
     }
 
+    public function test_match_master_param_di_luar_jangkauan_422(): void
+    {
+        // radius_m = 0 → semua jarak > 0 keluar; sim_pct = 101 → tak
+        // terpenuhi. Garbage input tak boleh diam-diam jadi 0 (radius 0 /
+        // sim 0 = match literal semua) — wajib 422.
+        $this->postJson('/api/v1/internal/spklu/match-master', ['radius_m' => 0], [
+            'Authorization' => 'Bearer rahasia-ingest',
+        ])->assertStatus(422)->assertJsonValidationErrors('radius_m');
+
+        $this->postJson('/api/v1/internal/spklu/match-master', ['sim_pct' => 101], [
+            'Authorization' => 'Bearer rahasia-ingest',
+        ])->assertStatus(422)->assertJsonValidationErrors('sim_pct');
+    }
+
     public function test_match_endpoints_token_wajib_401(): void
     {
         // Tanpa token.

@@ -305,10 +305,9 @@ class InternalSpkluCurationController extends Controller
             return $gagal;
         }
 
-        $stats = app(PlnSpluMasterMatchService::class)->match(
-            (int) $request->input('radius_m', 150),
-            (int) $request->input('sim_pct', 85),
-        );
+        [$radius, $sim] = $this->validasiParamMatch($request);
+
+        $stats = app(PlnSpluMasterMatchService::class)->match($radius, $sim);
 
         return response()->json(['status' => 'ok', 'match_master' => $stats]);
     }
@@ -323,11 +322,33 @@ class InternalSpkluCurationController extends Controller
             return $gagal;
         }
 
-        $stats = app(PlnSpluOperatorMatchService::class)->match(
-            (int) $request->input('radius_m', 150),
-            (int) $request->input('sim_pct', 85),
-        );
+        [$radius, $sim] = $this->validasiParamMatch($request);
+
+        $stats = app(PlnSpluOperatorMatchService::class)->match($radius, $sim);
 
         return response()->json(['status' => 'ok', 'match_operator' => $stats]);
+    }
+
+    /**
+     * Validasi rentang radius_m / sim_pct untuk endpoint match: cast (int)
+     * tanpa guard membuat input garbage diam-diam jadi 0 (radius 0 = tak
+     * ada yang match, sim 0 = SEMUA dalam radius match) — ditolak di pintu
+     * (422, pola ValidationException method lain).
+     *
+     * @return array{0: int, 1: int} [radiusM, simPct]
+     */
+    private function validasiParamMatch(Request $request): array
+    {
+        $radius = (int) $request->input('radius_m', 150);
+        $sim = (int) $request->input('sim_pct', 85);
+
+        if ($radius < 1 || $radius > 5000 || $sim < 1 || $sim > 100) {
+            throw ValidationException::withMessages([
+                'radius_m' => 'radius_m harus 1–5000.',
+                'sim_pct' => 'sim_pct harus 1–100.',
+            ]);
+        }
+
+        return [$radius, $sim];
     }
 }
