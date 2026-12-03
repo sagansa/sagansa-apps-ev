@@ -54,7 +54,8 @@ return [
         'base_url' => env('TRIP_PLANNER_BASE_URL', 'http://192.168.0.127:8003'),
         // Gerbang X-API-Key di sisi planner (wajib saat planner ter-ekspos via tunnel).
         'api_key' => env('TRIP_PLANNER_API_KEY'),
-        'timeout' => (int) env('TRIP_PLANNER_TIMEOUT', 45),
+        // Default 120 dtk (trip jauh); override via env TRIP_PLANNER_TIMEOUT utk rollout cepat tanpa deploy.
+        'timeout' => (int) env('TRIP_PLANNER_TIMEOUT', 120),
         // Cache plan (kunci: origin/dest dibulatkan + kendaraan + SoC) — juga lapisan
         // failover: bila planner down, plan populer tetap tersaji (desain §7.6).
         'cache_ttl' => (int) env('TRIP_PLANNER_CACHE_TTL', 1800),
