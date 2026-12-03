@@ -46,6 +46,9 @@ return [
     // Sanity gate import pln_splu (pola voltron_gate_ratio).
     'pln_splu_gate_ratio' => 0.8,
 
+    // Sanity gate import Arista Power (pola voltron_gate_ratio).
+    'arista_gate_ratio' => 0.8,
+
     // ESDM dilayani atau tidak (spec kurasi 2026-12-01: default FALSE —
     // ESDM didrop dari serving sampai proyek pemeriksaan data jangka panjang).
     'esdm_in_serving' => env('SPKLU_ESDM_IN_SERVING', false),

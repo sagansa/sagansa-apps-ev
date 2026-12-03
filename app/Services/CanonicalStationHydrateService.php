@@ -20,6 +20,7 @@ use App\Models\VoltronPoint;
 use App\Models\TerraChargePoint;
 use App\Models\EchargeIntlPoint;
 use App\Models\IgreenPoint;
+use App\Models\AristaPoint;
 use App\Models\InviPoint;
 use App\Models\BuzzIdPoint;
 use Illuminate\Support\Carbon;
@@ -66,6 +67,8 @@ class CanonicalStationHydrateService
 
     public const SOURCE_IGREEN = 'igreen';
 
+    public const SOURCE_ARISTA = 'arista';
+
     public const SOURCE_INVI = 'invi';
 
     public const SOURCE_BUZZ_ID = 'buzz_id';
@@ -73,7 +76,7 @@ class CanonicalStationHydrateService
     public const SOURCE_PLN_SPLU = 'pln_splu';
 
     /** Sumber adaptor fetch yang di-serving (lihat SpkluServing::applyComposition). */
-    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_INVI, self::SOURCE_BUZZ_ID];
+    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_ARISTA, self::SOURCE_INVI, self::SOURCE_BUZZ_ID];
 
     /** BPS kode_provinsi → nama provinsi (title case, konsisten dgn data historis). */
     public const PROVINCE_BY_BPS_CODE = [
@@ -1745,6 +1748,201 @@ class CanonicalStationHydrateService
         }
 
         return $stats;
+    }
+
+    /**
+     * Hydrate stasiun Arista Power (arista_points) ke charging_stations
+     * (source='arista'). Pola sama dgn hydrateFromIgreen.
+     *
+     * @return array{processed: int, created: int, updated: int, unchanged: int, skipped: int, chargers: int, pruned: int}
+     */
+    public function hydrateFromArista(): array
+    {
+        $stats = ['processed' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'chargers' => 0, 'pruned' => 0];
+        $activeAristaIds = [];
+
+        $points = AristaPoint::query()
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->orderBy('id')
+            ->get();
+
+        DB::connection('ev')->transaction(function () use ($points, &$stats, &$activeAristaIds): void {
+            foreach ($points as $point) {
+                $stats['processed']++;
+
+                $data = $this->buildAristaStationData($point);
+                if ($data === null) {
+                    $stats['skipped']++;
+
+                    continue;
+                }
+
+                [$canonical, $masterChanged] = $this->upsertCanonicalStation(
+                    self::SOURCE_ARISTA,
+                    $point->external_id,
+                    $data
+                );
+                $stats[$canonical->wasRecentlyCreated
+                    ? 'created'
+                    : ($masterChanged ? 'updated' : 'unchanged')]++;
+
+                [$chargersWritten, $chargersChanged] = $this->replaceAristaChargersIfChanged($canonical, $point);
+                if ($chargersChanged) {
+                    $stats['chargers'] += $chargersWritten;
+                }
+
+                if ($chargersChanged && ! $canonical->wasRecentlyCreated) {
+                    $canonical->touch();
+                }
+
+                $activeAristaIds[] = $point->external_id;
+            }
+        });
+
+        if ($points->isNotEmpty() && $activeAristaIds === []) {
+            // Semua titik snapshot ada tapi SEMUA di-skip (tidak layak
+            // hydrate) → tanpa titik aktif. Prune di-skip agar snapshot
+            // yang tidak layak tidak menghapus SEMUA station source ini.
+            $stats['pruned'] = 0;
+        } else {
+            $stats['pruned'] = ChargingStation::query()
+                ->where('source', self::SOURCE_ARISTA)
+                ->when($activeAristaIds !== [], fn ($q) => $q->whereNotIn('source_station_id', $activeAristaIds))
+                ->delete();
+        }
+
+        return $stats;
+    }
+
+    /**
+     * Bangun data kanonik untuk satu titik Arista Power. Return null bila
+     * tidak layak di-serving (tanpa nama / tanpa konektor valid — titik
+     * agregat "PLN Mobile" tanpa charger terkelola Arista di-skip). Tarif
+     * provider-native dari blob arista (harga: per kWh + PPN + PBJT-TL +
+     * service fee); availability dari hitungan gun DC/AC snapshot.
+     */
+    private function buildAristaStationData(AristaPoint $point): ?array
+    {
+        $namaLokasi = trim((string) $point->nama);
+        if ($namaLokasi === '') {
+            return null;
+        }
+
+        $rows = $this->chargerGroups($point->konektor);
+        $totalKonektor = (int) array_sum(array_map(fn ($row) => $row['jumlah_konektor'], $rows));
+        if ($totalKonektor === 0) {
+            return null;
+        }
+
+        $primaryType = $this->resolvePrimaryTypeCharge(
+            array_map(fn ($row) => $row['type_charge'], $rows)
+        );
+
+        $counts = $this->aristaGunCounts($point);
+
+        [$providerId, $providerName] = $this->resolveVoltronProvider($point->operator);
+
+        return [
+            'nama_lokasi' => $namaLokasi,
+            'alamat' => $point->alamat,
+            'latitude' => $point->latitude,
+            'longitude' => $point->longitude,
+            'kode_provinsi' => null,
+            'provinsi' => $this->normalizeOcmRegion($point->provinsi),
+            'kabupaten_kota' => $this->normalizeOcmRegion($point->kota),
+            'kategori_tol' => null,
+            'kategori_lokasi' => null,
+            'toll_category' => $this->resolveTollCategory(null, $namaLokasi, $point->alamat),
+            'location_category' => $this->resolveLocationCategory(null, $namaLokasi, $point->alamat),
+            'type_charge' => $primaryType,
+            'watt' => $primaryType !== null ? (self::TYPE_CHARGE_WATT[$primaryType] ?? null) : null,
+            'total_charger' => count($rows),
+            'total_konektor' => $totalKonektor,
+            'nama_badan_usaha' => $point->operator,
+            'provider_id' => $providerId,
+            'provider_name' => $providerName,
+            'harga_pengisian' => null,
+            'harga_layanan' => null,
+            'tarif' => $this->tarifStasiunArista($point),
+            'availability_level' => $this->computeAvailabilityLevel(
+                $counts['available'], 0, $counts['charging'], $totalKonektor
+            ),
+            'available_count' => $counts['available'],
+            'charging_count' => $counts['charging'],
+            'finishing_count' => 0,
+            'status_updated_at' => $point->diambil_pada,
+            'country_code' => 'ID',
+            'raw_payload' => $point->raw_payload ?? ['external_id' => $point->external_id],
+        ];
+    }
+
+    /**
+     * Hitungan konektor per status dari blob gun Arista (dc/ac × total/free/
+     * charging) — sumber lebih akurat daripada kolom konektor (status-nya
+     * per (tipe, daya) bukan per unit). Fallback availabilityCounts() bila
+     * gun tidak ada.
+     *
+     * @return array{available: int, charging: int}
+     */
+    private function aristaGunCounts(AristaPoint $point): array
+    {
+        $gun = is_array($point->raw_payload['arista']['gun'] ?? null)
+            ? $point->raw_payload['arista']['gun'] : [];
+
+        $available = (int) ($gun['dc_free'] ?? 0) + (int) ($gun['ac_free'] ?? 0);
+        $charging = (int) ($gun['dc_charging'] ?? 0) + (int) ($gun['ac_charging'] ?? 0);
+
+        if ($available === 0 && $charging === 0
+            && ((int) ($gun['dc_total'] ?? 0) + (int) ($gun['ac_total'] ?? 0)) === 0) {
+            return $this->availabilityCounts($point->konektor);
+        }
+
+        return ['available' => $available, 'charging' => $charging];
+    }
+
+    /**
+     * Tarif stasiun Arista (provider-native): harga per kWh + breakdown
+     * PPN/PBJT-TL/service fee dari konektor ber-tarif pertama snapshot
+     * (DC dipilih dulu). Bentuk tarif mengikuti pola Terra/E-Charge/iGreen:
+     * harga_per_kwh + breakdown.
+     */
+    private function tarifStasiunArista(AristaPoint $point): ?array
+    {
+        $blob = is_array($point->raw_payload['arista']['harga'] ?? null)
+            ? $point->raw_payload['arista']['harga'] : [];
+
+        if (! is_numeric($blob['per_kwh'] ?? null)) {
+            return null;
+        }
+
+        $tarif = [
+            'harga_per_kwh' => (float) $blob['per_kwh'],
+            'currency' => 'Rp',
+        ];
+
+        $breakdown = [];
+        foreach (['ppn', 'pbjttl', 'service_fee'] as $kunci) {
+            if (is_numeric($blob[$kunci] ?? null)) {
+                $breakdown[$kunci] = (float) $blob[$kunci];
+            }
+        }
+        if ($breakdown !== []) {
+            $tarif['breakdown'] = $breakdown;
+        }
+
+        return $tarif;
+    }
+
+    /**
+     * Replace child charger Arista HANYA bila berbeda — konektor snapshot
+     * berbentuk sama dengan Voltron (nama, daya_kw, jumlah, status).
+     *
+     * @return array{0: int, 1: bool}
+     */
+    private function replaceAristaChargersIfChanged(ChargingStation $canonical, AristaPoint $point): array
+    {
+        return $this->replaceChargersFromKonektorIfChanged($canonical, $point->konektor);
     }
 
     /**
