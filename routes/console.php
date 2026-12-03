@@ -84,3 +84,12 @@ Schedule::command('ocm:hydrate-canonical')
     ->name('ocm-hydrate-canonical')
     ->description('Hydrate charging_stations (kanonik) dari POI OpenChargeMap — daily');
 
+// Panaskan plan koridor trip planner populer (cache 7 hari + trip_plans).
+// Bahan failover: planner mati sekalipun, koridor populer tetap tersaji.
+Schedule::command('planner:warm-corridors')
+    ->dailyAt('03:00')
+    ->withoutOverlapping(30)
+    ->runInBackground()
+    ->name('planner-warm-corridors')
+    ->description('Warm plan koridor populer trip planner (cache + failover) — daily');
+
