@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\V1\StateOfHealthController;
 use App\Http\Controllers\Api\V1\StationPhotoController;
 use App\Http\Controllers\Api\V1\StationReviewController;
 use App\Http\Controllers\Api\V1\TesterController;
+use App\Http\Controllers\Api\V1\TripPlannerController;
 use App\Http\Controllers\Api\V1\SavedStationController;
 use App\Http\Controllers\Api\V1\ServiceLogController;
 use App\Http\Controllers\Api\V1\ServiceLogPhotoController;
@@ -54,6 +55,9 @@ Route::prefix('v1')->group(function () {
     Route::get('/charging-locations', [ChargerLocationController::class, 'index']);
     Route::get('/charging-locations/{chargerLocation}', [ChargerLocationController::class, 'show']);
     Route::get('/pln-charging-locations', [PlnChargerLocationController::class, 'index']);
+    Route::post('/planner/quick', [TripPlannerController::class, 'quick']);
+    Route::get('/planner/history', [TripPlannerController::class, 'history'])
+        ->middleware('auth:sanctum');
     Route::get('/location-categories', [LocationCategoryController::class, 'index']);
 
     // SPKLU data routes (from data_spklu.json)

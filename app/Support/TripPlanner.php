@@ -1,0 +1,255 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\TripPlan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Klien planner-service EV (route + energi per arah + SPKLU on-route 3-lapis).
+ *
+ * Tiga tingkat cache/persist (diskusi 2026-12-03):
+ *   A  exact cache   : kunci dgn koordinat dibulatkan ±1,1 km, TTL pendek (Redis)
+ *   B  corridor      : snap ke anchor kota -> plan koridor di-cache 7 hari +
+ *                      dihitung otomatis saat pertama dipakai
+ *   C  trip_plans    : tiap plan sukses dipersist ke DB -> riwayat per-user,
+ *                      analitik koridor, dan failover permanen saat planner mati
+ *
+ * Kontrak planner: tools/routing-engine/planner-service/app.py.
+ */
+class TripPlanner
+{
+    private const CORRIDOR_TTL = 604800; // 7 hari
+
+    /**
+     * @param  array{lat: float, lon: float}  $origin
+     * @param  array{lat: float, lon: float}  $destination
+     * @param  array{vehicle?: string, initial_soc?: float, arrival_soc_floor?: float, charger_radius_km?: float}  $opts
+     * @return array respons planner (+ `source` = exact|corridor_cache|db_fallback)
+     */
+    public static function quick(array $origin, array $destination, array $opts = [], ?int $userId = null): array
+    {
+        $cfg = config('services.trip_planner');
+        if (! ($cfg['enabled'] ?? true)) {
+            return ['status' => 'error', 'detail' => 'planner dinonaktifkan (TRIP_PLANNER_ENABLED=false)'];
+        }
+
+        $vehicle = (string) ($opts['vehicle'] ?? 'hyundai-ioniq5-lr');
+
+        // Tingkat A — exact cache, pembulatan ±1,1 km (2 desimal).
+        $exactKey = sprintf('planner:quick:%s', md5(json_encode([
+            round((float) $origin['lat'], 2), round((float) $origin['lon'], 2),
+            round((float) $destination['lat'], 2), round((float) $destination['lon'], 2),
+            $vehicle,
+            $opts['initial_soc'] ?? 90.0,
+            $opts['arrival_soc_floor'] ?? 10.0,
+            $opts['charger_radius_km'] ?? 3.0,
+            $opts['stops'] ?? 'auto',
+        ])));
+
+        if ($hit = Cache::get($exactKey)) {
+            return $hit;
+        }
+
+        $corridorKey = self::corridorKey($origin, $destination, $vehicle);
+        $ttl = (int) ($cfg['cache_ttl'] ?? 1800);
+
+        try {
+            $request = Http::timeout((int) ($cfg['timeout'] ?? 45));
+            if (! empty($cfg['api_key'])) {
+                $request = $request->withHeaders(['X-API-Key' => $cfg['api_key']]);
+            }
+
+            $resp = $request
+                ->post(rtrim($cfg['base_url'], '/').'/plan/quick', [
+                    'origin' => $origin,
+                    'destination' => $destination,
+                    'vehicle' => $vehicle,
+                    'initial_soc' => (float) ($opts['initial_soc'] ?? 90.0),
+                    'arrival_soc_floor' => (float) ($opts['arrival_soc_floor'] ?? 10.0),
+                    'charger_radius_km' => (float) ($opts['charger_radius_km'] ?? 3.0),
+                ])
+                ->throw()
+                ->json();
+
+            if (! is_array($resp)) {
+                return ['status' => 'error', 'detail' => 'respons planner tidak valid'];
+            }
+
+            if (($resp['status'] ?? '') === 'ok') {
+                Cache::put($exactKey, $resp, $ttl);
+                self::persist($resp, $origin, $destination, $vehicle, $corridorKey, false, $userId);
+                // Tingkat B — panaskan plan koridor (sekali per koridor per 7 hari).
+                self::warmCorridor($corridorKey, $vehicle);
+            } else {
+                // Rute tak ditemukan dsb. — cache singkat agar tidak hammering.
+                Cache::put($exactKey, $resp, 300);
+            }
+
+            return $resp;
+        } catch (\Throwable $e) {
+            Log::warning('TripPlanner: planner tidak dapat dihubungi', ['error' => $e->getMessage()]);
+
+            // Tingkat C — failover: plan koridor dari DB.
+            if ($corridorKey && ($fb = self::failoverFromDb($corridorKey))) {
+                return $fb;
+            }
+
+            return ['status' => 'error', 'detail' => 'planner tidak dapat dihubungi', 'fallback' => true];
+        }
+    }
+
+    /** Riwayat plan milik seorang user (tingkat C). */
+    public static function history(int $userId, int $limit = 20): array
+    {
+        return TripPlan::query()
+            ->where('user_id', $userId)
+            ->where('is_corridor', false)
+            ->latest()
+            ->limit($limit)
+            ->get(['plan_uuid', 'origin_lat', 'origin_lon', 'dest_lat', 'dest_lon',
+                'vehicle', 'corridor_key', 'summary', 'created_at'])
+            ->toArray();
+    }
+
+    /** "jakarta>bandung|hyundai-ioniq5-lr" — null bila salah satu tak ter-snap. */
+    public static function corridorKey(array $origin, array $destination, string $vehicle): ?string
+    {
+        $from = self::snapAnchor($origin);
+        $to = self::snapAnchor($destination);
+        if (! $from || ! $to || $from === $to) {
+            return null;
+        }
+
+        return strtolower($from).'>'.strtolower($to).'|'.$vehicle;
+    }
+
+    /** Hitung & simpan plan koridor antar dua nama anchor (tingkat B / artisan warm). */
+    public static function computeCorridor(string $fromAnchor, string $toAnchor, string $vehicle): bool
+    {
+        $anchors = config('trip_anchors.anchors');
+        $from = $anchors[$fromAnchor] ?? null;
+        $to = $anchors[$toAnchor] ?? null;
+        if (! $from || ! $to) {
+            return false;
+        }
+        $corridorKey = strtolower($fromAnchor).'>'.strtolower($toAnchor).'|'.$vehicle;
+
+        try {
+            $resp = Http::timeout((int) (config('services.trip_planner.timeout') ?? 45))
+                ->post(rtrim(config('services.trip_planner.base_url'), '/').'/plan/quick', [
+                    'origin' => ['lat' => $from[0], 'lon' => $from[1]],
+                    'destination' => ['lat' => $to[0], 'lon' => $to[1]],
+                    'vehicle' => $vehicle,
+                ])
+                ->throw()
+                ->json();
+
+            if (($resp['status'] ?? '') !== 'ok') {
+                return false;
+            }
+            Cache::put('planner:corridor:'.$corridorKey, $resp, self::CORRIDOR_TTL);
+            self::persist($resp, ['lat' => $from[0], 'lon' => $from[1]],
+                ['lat' => $to[0], 'lon' => $to[1]], $vehicle, $corridorKey, true, null);
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('TripPlanner: warm koridor gagal', ['corridor' => $corridorKey, 'error' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
+    // ── internal ───────────────────────────────────────────────────────────
+
+    private static function snapAnchor(array $pt): ?string
+    {
+        $anchors = config('trip_anchors.anchors');
+        $maxKm = (float) config('trip_anchors.snap_radius_km', 30);
+        $best = null;
+        foreach ($anchors as $name => $c) {
+            $lat = (float) $c[0];
+            $lon = (float) $c[1];
+            $d = self::havKm((float) $pt['lat'], (float) $pt['lon'], $lat, $lon);
+            if ($d <= $maxKm && ($best === null || $d < $best[0])) {
+                $best = [$d, $name];
+            }
+        }
+
+        return $best[1] ?? null;
+    }
+
+    private static function havKm(float $lat1, float $lon1, float $lat2, float $lon2): float
+    {
+        $p1 = deg2rad($lat1);
+        $p2 = deg2rad($lat2);
+        $dp = $p2 - $p1;
+        $dl = deg2rad($lon2 - $lon1);
+        $h = sin($dp / 2) ** 2 + cos($p1) * cos($p2) * sin($dl / 2) ** 2;
+
+        return 2 * 6371 * asin(min(1.0, sqrt($h)));
+    }
+
+    private static function warmCorridor(?string $corridorKey, string $vehicle): void
+    {
+        if (! $corridorKey || Cache::has('planner:corridor:'.$corridorKey)) {
+            return;
+        }
+        [$pair, $veh] = array_pad(explode('|', $corridorKey), 2, $vehicle);
+        [$from, $to] = array_pad(explode('>', strtoupper($pair)), 2, null);
+        if ($from && $to) {
+            self::computeCorridor($from, $to, $veh);
+        }
+    }
+
+    private static function persist(array $resp, array $origin, array $destination,
+        string $vehicle, ?string $corridorKey, bool $isCorridor, ?int $userId): void
+    {
+        $uuid = $resp['plan_uuid'] ?? null;
+        if (! $uuid || ($resp['status'] ?? '') !== 'ok') {
+            return;
+        }
+        try {
+            TripPlan::updateOrCreate(['plan_uuid' => $uuid], [
+                'user_id' => $userId,
+                'origin_lat' => $origin['lat'], 'origin_lon' => $origin['lon'],
+                'dest_lat' => $destination['lat'], 'dest_lon' => $destination['lon'],
+                'corridor_key' => $corridorKey, 'is_corridor' => $isCorridor,
+                'vehicle' => $vehicle,
+                'summary' => [
+                    'distance_km' => $resp['route']['distance_km'] ?? null,
+                    'duration_min' => $resp['route']['duration_min'] ?? null,
+                    'has_toll' => $resp['route']['has_toll'] ?? null,
+                    'has_ferry' => $resp['route']['has_ferry'] ?? null,
+                    'energy_kwh' => $resp['energy']['energy_kwh'] ?? null,
+                    'kwh_per_100km' => $resp['energy']['kwh_per_100km'] ?? null,
+                    'arrival_soc' => $resp['energy']['arrival_soc'] ?? null,
+                    'needs_charge_stop' => $resp['energy']['needs_charge_stop'] ?? null,
+                ],
+                'response' => $resp,
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('TripPlanner: persist plan gagal', ['error' => $e->getMessage()]);
+        }
+    }
+
+    private static function failoverFromDb(string $corridorKey): ?array
+    {
+        $plan = TripPlan::query()
+            ->where('corridor_key', $corridorKey)
+            ->latest()
+            ->first();
+
+        if (! $plan) {
+            return null;
+        }
+
+        return array_merge($plan->response ?? [], [
+            'source' => 'db_fallback',
+            'plan_uuid' => $plan->plan_uuid,
+            '_note' => 'plan koridor terakhir tersimpan; rute presisi dari titik Anda mungkin sedikit berbeda',
+        ]);
+    }
+}

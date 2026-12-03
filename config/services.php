@@ -48,4 +48,17 @@ return [
         'default_country' => env('OCM_DEFAULT_COUNTRY', 'ID'),
     ],
 
+    'trip_planner' => [
+        // Planner service EV (route + energi per arah + SPKLU on-route 3-lapis).
+        // Deploy di route1 bersebelahan Valhalla; detail docs/ev-routing-engine-design.md.
+        'base_url' => env('TRIP_PLANNER_BASE_URL', 'http://192.168.0.127:8003'),
+        // Gerbang X-API-Key di sisi planner (wajib saat planner ter-ekspos via tunnel).
+        'api_key' => env('TRIP_PLANNER_API_KEY'),
+        'timeout' => (int) env('TRIP_PLANNER_TIMEOUT', 45),
+        // Cache plan (kunci: origin/dest dibulatkan + kendaraan + SoC) — juga lapisan
+        // failover: bila planner down, plan populer tetap tersaji (desain §7.6).
+        'cache_ttl' => (int) env('TRIP_PLANNER_CACHE_TTL', 1800),
+        'enabled' => env('TRIP_PLANNER_ENABLED', true),
+    ],
+
 ];
