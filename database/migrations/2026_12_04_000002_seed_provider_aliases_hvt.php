@@ -9,11 +9,14 @@ use Illuminate\Support\Facades\DB;
  * generik (spec 2026-12-04) via ProviderAlias::resolveName sehingga
  * auto-create provider tidak pernah terpicu untuk HVT. Idempoten (kolom
  * alias unik). Ejaan alias lowercase-trim sesuai normalisasi petaAlias().
+ *
+ * Catatan: alias 'hvt' sengaja TIDAK di-seed — provider lama pln_splu
+ * memakai operator 'HVT' dan kurasi HVT di sana out of scope; snapshot
+ * HVT sendiri memakai operator 'GaadinEV (HighVolt Technology)'.
  */
 return new class extends Migration
 {
     private const ALIAS_HVT = [
-        'hvt' => 'HVT Charging',
         'gaadinev' => 'HVT Charging',
         'gaadinev (highvolt technology)' => 'HVT Charging',
     ];

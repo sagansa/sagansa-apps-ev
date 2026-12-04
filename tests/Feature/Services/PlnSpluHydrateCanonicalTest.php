@@ -165,22 +165,22 @@ class PlnSpluHydrateCanonicalTest extends TestCase
     public function test_provider_tidak_duplikat_antar_titik(): void
     {
         // Approval-gated (Task B): hydration TIDAK membuat Provider — dua
-        // titik sesama 'HVT Charging' tetap mengarah ke nama yang sama
-        // (provider_id null sampai provider di-approve lewat operator-approve).
-        $this->buatTitik('90006', 'approved', 'HVT Charging');
-        $this->buatTitik('90007', 'approved', 'HVT Charging');
+        // titik sesama 'HVT' tetap mengarah ke nama yang sama (provider_id
+        // null sampai provider 'HVT' di-approve lewat operator-approve).
+        $this->buatTitik('90006', 'approved', 'HVT');
+        $this->buatTitik('90007', 'approved', 'HVT');
 
         app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
 
         $this->assertSame(0, Provider::count());
         $names = ChargingStation::where('source', 'pln_splu')->pluck('provider_name')->unique()->all();
-        $this->assertSame(['HVT Charging'], $names);
+        $this->assertSame(['HVT'], $names);
 
         // Setelah approve + re-hydrate: satu baris Provider, dua-duanya menunjuk provider_id itu.
-        \App\Models\Provider::firstOrCreate(['name' => 'HVT Charging'], ['status' => 1]);
+        \App\Models\Provider::firstOrCreate(['name' => 'HVT'], ['status' => 1]);
         app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
 
-        $this->assertSame(1, Provider::where('name', 'HVT Charging')->count());
+        $this->assertSame(1, Provider::where('name', 'HVT')->count());
         $ids = ChargingStation::where('source', 'pln_splu')->pluck('provider_id')->unique()->all();
         $this->assertSame(1, count($ids));
         $this->assertNotNull($ids[0]);

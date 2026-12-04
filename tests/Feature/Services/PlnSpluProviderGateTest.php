@@ -164,6 +164,8 @@ class PlnSpluProviderGateTest extends TestCase
 
     public function test_operator_alias_wajib_field_dan_tolak_unknown(): void
     {
+        $sebelum = ProviderAlias::count();
+
         $this->postKurasi('operator-alias', ['alias' => 'x'])->assertStatus(422);
         $this->postKurasi('operator-alias', ['operator' => 'x'])->assertStatus(422);
 
@@ -172,6 +174,8 @@ class PlnSpluProviderGateTest extends TestCase
         $this->postKurasi('operator-alias', ['alias' => 'unknown', 'operator' => 'Starvo'])->assertStatus(422);
         $this->postKurasi('operator-alias', ['alias' => 'x', 'operator' => 'UNKNOWN'])->assertStatus(422);
 
-        $this->assertSame(0, ProviderAlias::count());
+        // Tidak ada alias baru dari request invalid (seed migrasi HVT tetap ada).
+        $this->assertSame($sebelum, ProviderAlias::count());
+        $this->assertSame(0, ProviderAlias::whereIn('alias', ['x', 'unknown'])->count());
     }
 }
