@@ -2247,12 +2247,18 @@ class CanonicalStationHydrateService
             return null;
         }
 
-        $rows = $this->chargerGroups($point->konektor);
+        $dayaLokasi = $this->plnSpluDayaLokasi($point);
+
+        $rows = $this->chargerGroups($point->konektor, $dayaLokasi);
         $totalKonektor = (int) array_sum(array_map(fn ($row) => $row['jumlah_konektor'], $rows));
 
         $primaryType = $this->resolvePrimaryTypeCharge(
             array_map(fn ($row) => $row['type_charge'], $rows)
         );
+
+        // Titik tanpa baris konektor: tetap derive dari daya lokasi agar
+        // tidak NULL (filter kecepatan mobile membuang type_charge NULL).
+        $primaryType ??= $this->deriveCanonicalTypeFromPower($dayaLokasi);
 
         $counts = $this->availabilityCounts($point->konektor);
 
@@ -2311,6 +2317,20 @@ class CanonicalStationHydrateService
             'country_code' => 'ID',
             'raw_payload' => $point->raw_payload ?? ['external_id' => $point->external_id],
         ];
+    }
+
+    /**
+     * Daya level lokasi pln_splu (raw_payload.pln_splu.daya_kw — hasil parse
+     * DAYA_SPKLU di fetch_pln_splu). Float > 0, selain itu null. Dipakai
+     * sebagai fallback type_charge/watt karena API PLN tidak memberi daya
+     * per konektor.
+     */
+    private function plnSpluDayaLokasi(PlnSpluPoint $point): ?float
+    {
+        $raw = $point->raw_payload['pln_splu']['daya_kw'] ?? null;
+        $kw = is_numeric($raw) ? (float) $raw : null;
+
+        return ($kw !== null && $kw > 0) ? $kw : null;
     }
 
     /** Nilai warisan master dipakai hanya bila terisi (non-null, non-empty). */
@@ -2451,7 +2471,7 @@ class CanonicalStationHydrateService
      *
      * @return list<array{nama: string, daya_kw: float|null, jumlah_konektor: int, type_charge: string|null}>
      */
-    private function chargerGroups($konektor): array
+    private function chargerGroups($konektor, ?float $fallbackDayaKw = null): array
     {
         $groups = [];
 
@@ -2462,6 +2482,14 @@ class CanonicalStationHydrateService
 
             $nama = trim((string) ($kon['nama'] ?? ''));
             $dayaKw = is_numeric($kon['daya_kw'] ?? null) ? (float) $kon['daya_kw'] : null;
+
+            // Fallback daya level lokasi (pln_splu: API hanya memberi
+            // DAYA_SPKLU per lokasi, bukan per konektor) — konektor tanpa
+            // daya mewarisi daya lokasi agar type_charge & watt tetap terisi
+            // (filter kecepatan mobile mengandalkan type_charge).
+            if ($dayaKw === null) {
+                $dayaKw = $fallbackDayaKw;
+            }
             $key = strtolower($nama).'|'.($dayaKw === null ? '' : number_format($dayaKw, 2, '.', ''));
 
             if (! isset($groups[$key])) {
@@ -2545,7 +2573,9 @@ class CanonicalStationHydrateService
      */
     private function replacePlnSpluChargersIfChanged(ChargingStation $canonical, PlnSpluPoint $point): array
     {
-        return $this->replaceChargersFromKonektorIfChanged($canonical, $point->konektor);
+        return $this->replaceChargersFromKonektorIfChanged(
+            $canonical, $point->konektor, $this->plnSpluDayaLokasi($point)
+        );
     }
 
     /**
@@ -2554,9 +2584,9 @@ class CanonicalStationHydrateService
      *
      * @return array{0: int, 1: bool}
      */
-    private function replaceChargersFromKonektorIfChanged(ChargingStation $canonical, $konektor): array
+    private function replaceChargersFromKonektorIfChanged(ChargingStation $canonical, $konektor, ?float $fallbackDayaKw = null): array
     {
-        $desired = $this->buildDesiredChargersFromKonektor($konektor);
+        $desired = $this->buildDesiredChargersFromKonektor($konektor, $fallbackDayaKw);
 
         if ($this->buildExistingChargerSnapshot($canonical) == $desired) {
             return [count($desired), false];
@@ -2589,11 +2619,11 @@ class CanonicalStationHydrateService
      *
      * @return list<array{charger: array<string, mixed>}>
      */
-    private function buildDesiredChargersFromKonektor($konektor): array
+    private function buildDesiredChargersFromKonektor($konektor, ?float $fallbackDayaKw = null): array
     {
         $desired = [];
 
-        foreach ($this->chargerGroups($konektor) as $row) {
+        foreach ($this->chargerGroups($konektor, $fallbackDayaKw) as $row) {
             $desired[] = [
                 'charger' => [
                     'source_charger_id' => null,

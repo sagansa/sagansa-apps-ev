@@ -73,6 +73,95 @@ class PlnSpluHydrateCanonicalTest extends TestCase
         $this->assertSame(1, ChargingStation::where('source', 'pln_splu')->count()); // tetap, tidak di-prune
     }
 
+    /**
+     * Titik dgn konektor tanpa daya (bentuk snapshot pln_splu asli: API PLN
+     * hanya memberi daya di level lokasi via DAYA_SPKLU).
+     */
+    private function buatTitikTanpaDayaKonektor(string $id, ?int $dayaLokasi, array $konektor = [['nama' => 'CCS2', 'daya_kw' => null, 'jumlah' => 1, 'status' => 'available']]): PlnSpluPoint
+    {
+        return PlnSpluPoint::create([
+            'external_id' => $id, 'nama' => "Titik $id",
+            'alamat' => 'Jl. Hydrate No. 1', 'latitude' => -6.2 + strlen($id) * 0.001,
+            'longitude' => 106.8, 'operator' => 'PLN', 'status' => 'Dalam Layanan',
+            'status_persetujuan' => 'approved', 'jumlah_poin' => 1,
+            'konektor' => $konektor,
+            'raw_payload' => array_filter([
+                'external_id' => $id,
+                'pln_splu' => $dayaLokasi === null ? null : ['daya_kw' => $dayaLokasi],
+            ]), 'diambil_pada' => now(),
+        ]);
+    }
+
+    public function test_type_charge_diturunkan_dari_daya_lokasi_bila_daya_konektor_kosong(): void
+    {
+        // BUG filter kecepatan (2026-12-04): konektor pln_splu tanpa daya →
+        // type_charge canonical NULL → SPKLU PLN lenyap dari filter mobile.
+        // Daya level lokasi (raw_payload.pln_splu.daya_kw) harus jadi fallback.
+        $this->buatTitikTanpaDayaKonektor('91001', 22);
+        $this->buatTitikTanpaDayaKonektor('91002', 120);
+        $this->buatTitikTanpaDayaKonektor('91003', 7);
+        $this->buatTitikTanpaDayaKonektor('91004', 50);
+
+        app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
+
+        $typeOf = fn (string $id) => ChargingStation::where('source', 'pln_splu')
+            ->where('source_station_id', $id)->value('type_charge');
+
+        $this->assertSame('Medium Charging', $typeOf('91001'));
+        $this->assertSame('Ultra Fast Charging', $typeOf('91002'));
+        $this->assertSame('Slow Charging', $typeOf('91003'));
+        $this->assertSame('Fast Charging', $typeOf('91004'));
+    }
+
+    public function test_type_charge_dari_daya_lokasi_bila_tanpa_konektor(): void
+    {
+        $this->buatTitikTanpaDayaKonektor('91005', 50, []);
+
+        app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
+
+        $st = ChargingStation::where('source', 'pln_splu')->where('source_station_id', '91005')->first();
+        $this->assertSame('Fast Charging', $st->type_charge);
+    }
+
+    public function test_charger_box_ikut_pakai_daya_lokasi(): void
+    {
+        $this->buatTitikTanpaDayaKonektor('91006', 50);
+
+        app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
+
+        $st = ChargingStation::where('source', 'pln_splu')->where('source_station_id', '91006')->first();
+        $charger = $st->chargers()->first();
+        $this->assertNotNull($charger);
+        $this->assertSame('Fast Charging', $charger->type_charge);
+        $this->assertSame('50 kW', $charger->watt);
+    }
+
+    public function test_type_charge_tetap_null_bila_tidak_ada_daya_sama_sekali(): void
+    {
+        // Tanpa daya konektor & tanpa daya lokasi → tetap NULL (tidak tahu).
+        $this->buatTitikTanpaDayaKonektor('91007', null);
+
+        app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
+
+        $st = ChargingStation::where('source', 'pln_splu')->where('source_station_id', '91007')->first();
+        $this->assertNull($st->type_charge);
+    }
+
+    public function test_daya_konektor_aktual_menang_atas_daya_lokasi(): void
+    {
+        // Bila suatu saat API memberi daya per konektor, nilai aktual tetap
+        // menang — fallback hanya untuk konektor tanpa daya.
+        $this->buatTitikTanpaDayaKonektor('91008', 120, [
+            ['nama' => 'CCS2', 'daya_kw' => 50, 'jumlah' => 1, 'status' => 'available'],
+        ]);
+
+        app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
+
+        $st = ChargingStation::where('source', 'pln_splu')->where('source_station_id', '91008')->first();
+        $this->assertSame('Fast Charging', $st->type_charge);
+        $this->assertSame('50 kW', $st->chargers()->first()->watt);
+    }
+
     public function test_provider_tidak_duplikat_antar_titik(): void
     {
         // Approval-gated (Task B): hydration TIDAK membuat Provider — dua
