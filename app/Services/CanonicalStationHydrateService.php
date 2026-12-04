@@ -16,6 +16,7 @@ use App\Models\PlnSpluMasterMatch;
 use App\Models\PlnSpluPoint;
 use App\Models\Provider;
 use App\Models\ProviderAlias;
+use App\Models\ProviderPoint;
 use App\Models\VoltronPoint;
 use App\Models\TerraChargePoint;
 use App\Models\EchargeIntlPoint;
@@ -75,8 +76,15 @@ class CanonicalStationHydrateService
 
     public const SOURCE_PLN_SPLU = 'pln_splu';
 
+    public const SOURCE_HVT = 'hvt';
+
     /** Sumber adaptor fetch yang di-serving (lihat SpkluServing::applyComposition). */
-    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_ARISTA, self::SOURCE_INVI, self::SOURCE_BUZZ_ID];
+    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_ARISTA, self::SOURCE_INVI, self::SOURCE_BUZZ_ID, self::SOURCE_HVT];
+
+    /** Operator default jalur generik per source bila operator staging kosong. */
+    private const PROVIDER_SNAPSHOT_DEFAULT_OPERATOR = [
+        self::SOURCE_HVT => 'HVT Charging',
+    ];
 
     /** BPS kode_provinsi → nama provinsi (title case, konsisten dgn data historis). */
     public const PROVINCE_BY_BPS_CODE = [
@@ -2010,6 +2018,78 @@ class CanonicalStationHydrateService
     }
 
     /**
+     * Hydration generik jalur provider_points (spec 2026-12-04) — satu
+     * metode untuk semua source di spklu.provider_sources_generic; HVT
+     * pengguna pertama. Koreografi identik hydrateFromVoltron: muat
+     * staging per-source berkoordinat → mapper generik → upsert kanonik →
+     * replace charger if changed → prune canonical yang hilang, dengan
+     * guard "semua titik di-skip → jangan prune" (snapshot jelek tidak
+     * boleh menghapus dataset source itu). Operator di-resolve lewat
+     * ProviderAlias (pola hydrateFromPlnSplu) sehingga provider existing
+     * dipakai, bukan auto-create.
+     *
+     * @return array{processed: int, created: int, updated: int, unchanged: int, skipped: int, chargers: int, pruned: int}
+     */
+    public function hydrateFromProviderSnapshot(string $source): array
+    {
+        $stats = ['processed' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'chargers' => 0, 'pruned' => 0];
+        $activeIds = [];
+        $aliasByOperator = $this->prefetchProviderAliases();
+
+        $points = ProviderPoint::query()
+            ->where('source', $source)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->orderBy('id')
+            ->get();
+
+        DB::connection('ev')->transaction(function () use ($points, $source, $aliasByOperator, &$stats, &$activeIds): void {
+            foreach ($points as $point) {
+                $stats['processed']++;
+
+                $data = $this->buildProviderStationData($point, $aliasByOperator, $source);
+                if ($data === null) {
+                    $stats['skipped']++;
+
+                    continue;
+                }
+
+                [$canonical, $masterChanged] = $this->upsertCanonicalStation(
+                    $source,
+                    $point->external_id,
+                    $data
+                );
+                $stats[$canonical->wasRecentlyCreated
+                    ? 'created'
+                    : ($masterChanged ? 'updated' : 'unchanged')]++;
+
+                [$chargersWritten, $chargersChanged] =
+                    $this->replaceChargersFromKonektorIfChanged($canonical, $point->konektor);
+                if ($chargersChanged) {
+                    $stats['chargers'] += $chargersWritten;
+                }
+
+                if ($chargersChanged && ! $canonical->wasRecentlyCreated) {
+                    $canonical->touch();
+                }
+
+                $activeIds[] = $point->external_id;
+            }
+        });
+
+        if ($points->isNotEmpty() && $activeIds === []) {
+            $stats['pruned'] = 0;
+        } else {
+            $stats['pruned'] = ChargingStation::query()
+                ->where('source', $source)
+                ->when($activeIds !== [], fn ($q) => $q->whereNotIn('source_station_id', $activeIds))
+                ->delete();
+        }
+
+        return $stats;
+    }
+
+    /**
      * Bangun data kanonik untuk satu titik Buzz ID. Return null bila tidak
      * layak di-serving (tanpa nama / tanpa konektor valid). Tarif provider-
      * native (buzz.tarif, pola terra_charge); availability dari status EVSE
@@ -2225,6 +2305,88 @@ class CanonicalStationHydrateService
             'country_code' => 'ID',
             'raw_payload' => $point->raw_payload ?? ['external_id' => $point->external_id],
         ];
+    }
+
+    /**
+     * Bangun data kanonik dari satu titik staging generik — bentuk kolom
+     * sama dengan voltron_points. Return null bila tidak layak (tanpa
+     * nama / tanpa konektor valid). Operator efektif = alias menang;
+     * provider existing dipakai, auto-create hanya bila nama benar-benar
+     * baru (pola resolveVoltronProvider).
+     */
+    private function buildProviderStationData(ProviderPoint $point, array $aliasByOperator, string $source): ?array
+    {
+        $namaLokasi = trim((string) $point->nama);
+        if ($namaLokasi === '') {
+            return null;
+        }
+
+        $rows = $this->chargerGroups($point->konektor);
+        $totalKonektor = (int) array_sum(array_map(fn ($row) => $row['jumlah_konektor'], $rows));
+        if ($totalKonektor === 0) {
+            return null;
+        }
+
+        $primaryType = $this->resolvePrimaryTypeCharge(
+            array_map(fn ($row) => $row['type_charge'], $rows)
+        );
+
+        $counts = $this->availabilityCounts($point->konektor);
+
+        $operatorResmi = ProviderAlias::resolveName(
+            $aliasByOperator,
+            trim((string) $point->operator)
+                ?: (self::PROVIDER_SNAPSHOT_DEFAULT_OPERATOR[$source] ?? $source)
+        );
+        [$providerId, $providerName] = $this->resolveProviderSnapshotProvider($operatorResmi);
+
+        return [
+            'nama_lokasi' => $namaLokasi,
+            'alamat' => $point->alamat,
+            'latitude' => $point->latitude,
+            'longitude' => $point->longitude,
+            'kode_provinsi' => null, // snapshot fetch generik tanpa kode BPS
+            'provinsi' => $this->normalizeOcmRegion($point->provinsi),
+            'kabupaten_kota' => $this->normalizeOcmRegion($point->kota),
+            'kategori_tol' => null,
+            'kategori_lokasi' => null,
+            'toll_category' => $this->resolveTollCategory(null, $namaLokasi, $point->alamat),
+            'location_category' => $this->resolveLocationCategory(null, $namaLokasi, $point->alamat),
+            'type_charge' => $primaryType,
+            'watt' => $primaryType !== null ? (self::TYPE_CHARGE_WATT[$primaryType] ?? null) : null,
+            'total_charger' => count($rows),
+            'total_konektor' => $totalKonektor,
+            'nama_badan_usaha' => $operatorResmi,
+            'provider_id' => $providerId,
+            'provider_name' => $providerName,
+            'harga_pengisian' => null, // pengayaan tarif = proyek fetch adapter terpisah
+            'harga_layanan' => null,
+            'availability_level' => $this->computeAvailabilityLevel(
+                $counts['available'], 0, $counts['charging'], $totalKonektor
+            ),
+            'available_count' => $counts['available'],
+            'charging_count' => $counts['charging'],
+            'finishing_count' => 0,
+            'status_updated_at' => $point->diambil_pada, // waktu snapshot, bukan live
+            'country_code' => 'ID',
+            'raw_payload' => $point->raw_payload ?? ['external_id' => $point->external_id],
+        ];
+    }
+
+    /**
+     * Resolusi provider jalur generik — lookup nama resmi (hasil alias),
+     * auto-create bila benar-benar baru (pola resolveVoltronProvider).
+     *
+     * @return array{0: int|string, 1: string}
+     */
+    private function resolveProviderSnapshotProvider(string $namaResmi): array
+    {
+        $provider = Provider::query()->where('name', $namaResmi)->first();
+        if ($provider === null) {
+            $provider = Provider::query()->create(['name' => $namaResmi, 'status' => 1]);
+        }
+
+        return [$provider->id, $provider->name];
     }
 
     /** Heuristik titik tol tanpa match master: rest-area / ruas tol / km. */
@@ -2639,6 +2801,10 @@ class CanonicalStationHydrateService
                     'gambar' => null,
                     'harga_pengisian' => null,
                     'harga_layanan' => null,
+                    // Bentuk snapshot pembanding (buildExistingChargerSnapshot)
+                    // selalu memuat kunci tarif — null-kan agar perbandingan
+                    // identik dan re-hydrate benar-benar idempoten.
+                    'tarif' => null,
                 ],
                 'connectors' => [], // plug individual tidak di-tracking snapshot
             ];
