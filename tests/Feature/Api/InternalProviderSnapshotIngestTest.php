@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Models\ChargingStation;
 use App\Models\Provider;
 use App\Models\ProviderPoint;
+use App\Models\VoltronPoint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -160,5 +161,26 @@ class InternalProviderSnapshotIngestTest extends TestCase
             ->assertJsonPath('import.pruned', 0);
 
         $this->assertSame(1, ProviderPoint::where('source', 'hvt')->count());
+    }
+
+    public function test_route_eksplisit_lama_tetap_menang_atas_route_generik(): void
+    {
+        // Route eksplisit voltron-import terdaftar sebelum {source}-import —
+        // snapshot voltron harus terus masuk jalur lama, bukan 422 whitelist.
+        $this->postJson('/api/v1/internal/spklu/voltron-import', [
+            'metadata' => ['diambil_pada' => '2026-12-04T01:00:00Z'],
+            'points' => [[
+                'source' => 'voltron', 'external_id' => 500160,
+                'nama' => 'Voltron Uji Presedensi Route', 'lat' => -6.2, 'lng' => 106.8,
+                'operator' => 'Voltron', 'status' => 'Available', 'jumlah_poin' => 1,
+                'konektor' => [['nama' => 'CCS 2', 'daya_kw' => 60.0, 'jumlah' => 1, 'status' => 'Available']],
+            ]],
+        ], ['Authorization' => 'Bearer rahasia-ingest'])
+            ->assertOk()
+            ->assertJsonPath('status', 'ok');
+
+        // Jalur lama menulis tabel lama, BUKAN provider_points.
+        $this->assertSame(1, VoltronPoint::count());
+        $this->assertSame(0, ProviderPoint::count());
     }
 }

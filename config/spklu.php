@@ -52,6 +52,9 @@ return [
     // Sumber yang dilayani lewat jalur generik provider_points (spec
     // 2026-12-04) — route /internal/spklu/{source}-import + staging tunggal.
     // Provider lama (voltron dkk.) TIDAK pindah ke sini.
+    // WAJIB: source baru di sini juga harus punya entri operator default di
+    // PROVIDER_SNAPSHOT_DEFAULT_OPERATOR (CanonicalStationHydrateService) —
+    // bila tidak, operator kosong auto-create Provider bernama slug source.
     'provider_sources_generic' => ['hvt'],
 
     // Sanity gate import jalur generik per-source (pola *_gate_ratio di

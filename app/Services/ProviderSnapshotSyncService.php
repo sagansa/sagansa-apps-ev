@@ -25,7 +25,14 @@ class ProviderSnapshotSyncService
     public function __construct(
         private readonly CanonicalStationHydrateService $hydrateService,
         private readonly string $source,
-    ) {}
+    ) {
+        // Guard lapis kedua: controller whitelist duluan (422), tapi caller
+        // internal lain (artisan, job) tidak lewat controller — tanpa ini
+        // source apa pun bisa auto-create Provider. Controller tidak berubah.
+        if (! in_array($source, (array) config('spklu.provider_sources_generic', []), true)) {
+            throw new \InvalidArgumentException("source tidak dikenal di jalur generik: {$source}");
+        }
+    }
 
     /**
      * @param  array{metadata?: array<string, mixed>, points?: array<int, mixed>}  $snapshot

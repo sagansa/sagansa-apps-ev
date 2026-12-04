@@ -81,7 +81,12 @@ class CanonicalStationHydrateService
     /** Sumber adaptor fetch yang di-serving (lihat SpkluServing::applyComposition). */
     public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_ARISTA, self::SOURCE_INVI, self::SOURCE_BUZZ_ID, self::SOURCE_HVT];
 
-    /** Operator default jalur generik per source bila operator staging kosong. */
+    /**
+     * Operator default jalur generik per source bila operator staging kosong.
+     * WAJIB: setiap source baru di whitelist spklu.provider_sources_generic
+     * harus punya entri di sini — bila tidak, snapshot ber-operator kosong
+     * akan auto-create Provider bernama slug source.
+     */
     private const PROVIDER_SNAPSHOT_DEFAULT_OPERATOR = [
         self::SOURCE_HVT => 'HVT Charging',
     ];
