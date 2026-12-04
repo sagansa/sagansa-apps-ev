@@ -92,6 +92,14 @@ Route::prefix('v1')->group(function () {
     Route::post('/internal/spklu/pln-splu-import', [InternalSpkluIngestController::class, 'storePlnSplu'])
         ->middleware('throttle:10,1');
 
+    // Jalur generik provider snapshot (spec 2026-12-04) — source divalidasi
+    // whitelist spklu.provider_sources_generic di controller. HARUS tampil
+    // SETELAH route eksplisit di atas agar voltron-import dkk. terus
+    // menang; constraint tanpa tanda '-' membuat {source}-import tak ambigu.
+    Route::post('/internal/spklu/{source}-import', [InternalSpkluIngestController::class, 'storeProviderSnapshot'])
+        ->where('source', '[a-z0-9_]+')
+        ->middleware('throttle:10,1');
+
     Route::get('/internal/spklu/pln-splu-pending', [InternalSpkluCurationController::class, 'pendingList'])
         ->middleware('throttle:60,1');
     // pln-splu-approve / pln-splu-reject DIHAPUS (REVISI 2026-12-01):

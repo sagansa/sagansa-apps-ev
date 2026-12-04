@@ -49,6 +49,15 @@ return [
     // Sanity gate import Arista Power (pola voltron_gate_ratio).
     'arista_gate_ratio' => 0.8,
 
+    // Sumber yang dilayani lewat jalur generik provider_points (spec
+    // 2026-12-04) — route /internal/spklu/{source}-import + staging tunggal.
+    // Provider lama (voltron dkk.) TIDAK pindah ke sini.
+    'provider_sources_generic' => ['hvt'],
+
+    // Sanity gate import jalur generik per-source (pola *_gate_ratio di
+    // atas; source tak terdaftar memakai default 0.8 di service).
+    'provider_gate_ratios' => ['hvt' => 0.8],
+
     // ESDM dilayani atau tidak (spec kurasi 2026-12-01: default FALSE —
     // ESDM didrop dari serving sampai proyek pemeriksaan data jangka panjang).
     'esdm_in_serving' => env('SPKLU_ESDM_IN_SERVING', false),
