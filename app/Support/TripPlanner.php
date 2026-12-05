@@ -6,6 +6,7 @@ use App\Models\TripPlan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Klien planner-service EV (route + energi per arah + SPKLU on-route 3-lapis).
@@ -38,22 +39,20 @@ class TripPlanner
 
         $vehicle = (string) ($opts['vehicle'] ?? 'hyundai-ioniq5-lr');
 
+        $corridorKey = self::corridorKey($origin, $destination, $vehicle);
+
         // Tingkat A — exact cache, pembulatan ±1,1 km (2 desimal).
-        $exactKey = sprintf('planner:quick:%s', md5(json_encode([
-            round((float) $origin['lat'], 2), round((float) $origin['lon'], 2),
-            round((float) $destination['lat'], 2), round((float) $destination['lon'], 2),
-            $vehicle,
-            $opts['initial_soc'] ?? 90.0,
-            $opts['arrival_soc_floor'] ?? 10.0,
-            $opts['charger_radius_km'] ?? 3.0,
-            $opts['stops'] ?? 'auto',
-        ])));
+        $exactKey = self::exactCacheKey($origin, $destination, $vehicle, $opts);
 
         if ($hit = Cache::get($exactKey)) {
+            // Cache kena: respons tidak dihitung ulang, tapi plan tetap dicatat
+            // utk user ini — riwayat per-user tidak boleh kosong hanya karena
+            // sesi guest / user lain lebih dulu menghitung parameter yang sama.
+            self::attachToUser($hit, $origin, $destination, $vehicle, $corridorKey, $userId);
+
             return $hit;
         }
 
-        $corridorKey = self::corridorKey($origin, $destination, $vehicle);
         $ttl = (int) ($cfg['cache_ttl'] ?? 1800);
 
         try {
@@ -101,17 +100,31 @@ class TripPlanner
         }
     }
 
-    /** Riwayat plan milik seorang user (tingkat C). */
+    /** Riwayat plan milik seorang user (tingkat C) — terbaru dipakai paling atas. */
     public static function history(int $userId, int $limit = 20): array
     {
         return TripPlan::query()
             ->where('user_id', $userId)
             ->where('is_corridor', false)
-            ->latest()
+            ->latest('updated_at')
             ->limit($limit)
             ->get(['plan_uuid', 'origin_lat', 'origin_lon', 'dest_lat', 'dest_lon',
-                'vehicle', 'corridor_key', 'summary', 'created_at'])
+                'vehicle', 'corridor_key', 'summary', 'created_at', 'updated_at'])
             ->toArray();
+    }
+
+    /** Kunci cache tingkat A — koordinat dibulatkan ±1,1 km (2 desimal). */
+    public static function exactCacheKey(array $origin, array $destination, string $vehicle, array $opts): string
+    {
+        return sprintf('planner:quick:%s', md5(json_encode([
+            round((float) $origin['lat'], 2), round((float) $origin['lon'], 2),
+            round((float) $destination['lat'], 2), round((float) $destination['lon'], 2),
+            $vehicle,
+            $opts['initial_soc'] ?? 90.0,
+            $opts['arrival_soc_floor'] ?? 10.0,
+            $opts['charger_radius_km'] ?? 3.0,
+            $opts['stops'] ?? 'auto',
+        ])));
     }
 
     /** "jakarta>bandung|hyundai-ioniq5-lr" — null bila salah satu tak ter-snap. */
@@ -163,6 +176,40 @@ class TripPlanner
     }
 
     // ── internal ───────────────────────────────────────────────────────────
+
+    /**
+     * Catat plan yang sudah ada (jalur cache kena) ke riwayat user:
+     *   - milik user ini sendiri  -> hanya touch (updated_at = terakhir dipakai)
+     *   - tanpa pemilik (guest)   -> diadopsi
+     *   - milik user lain / plan koridor sistem -> dikloning dgn uuid baru,
+     *     agar riwayat tiap user tetap merdeka (PK plan_uuid = 1 baris per plan).
+     */
+    private static function attachToUser(array &$plan, array $origin, array $destination,
+        string $vehicle, ?string $corridorKey, ?int $userId): void
+    {
+        if ($userId === null || ($plan['status'] ?? '') !== 'ok' || empty($plan['plan_uuid'])) {
+            return;
+        }
+
+        try {
+            $existing = TripPlan::query()->find($plan['plan_uuid']);
+
+            if ($existing && ! $existing->is_corridor
+                && $existing->user_id !== null && (int) $existing->user_id === $userId) {
+                $existing->touch();
+
+                return;
+            }
+
+            if ($existing && ($existing->is_corridor || $existing->user_id !== null)) {
+                $plan['plan_uuid'] = (string) Str::uuid();
+            }
+
+            self::persist($plan, $origin, $destination, $vehicle, $corridorKey, false, $userId);
+        } catch (\Throwable $e) {
+            Log::warning('TripPlanner: attach riwayat gagal', ['error' => $e->getMessage()]);
+        }
+    }
 
     private static function snapAnchor(array $pt): ?string
     {
