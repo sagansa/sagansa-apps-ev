@@ -27,6 +27,12 @@ class TripPlannerController extends Controller
             'arrival_soc_floor' => ['nullable', 'numeric', 'between:1,50'],
             'charger_radius_km' => ['nullable', 'numeric', 'between:0.5,25'],
             'stops' => ['nullable', 'string', 'in:auto,true,false'],
+            // EV di luar daftar planner: baterai + daya DC wajib, fisika lain
+            // diestimasi planner.
+            'custom' => ['nullable', 'array'],
+            'custom.name' => ['nullable', 'string', 'max:40'],
+            'custom.battery_kwh' => ['required_with:custom', 'numeric', 'between:2,250'],
+            'custom.max_dc_kw' => ['required_with:custom', 'numeric', 'between:5,350'],
         ]);
 
         $result = TripPlanner::quick(
@@ -38,6 +44,7 @@ class TripPlannerController extends Controller
                 'arrival_soc_floor' => $validated['arrival_soc_floor'] ?? null,
                 'charger_radius_km' => $validated['charger_radius_km'] ?? null,
                 'stops' => $validated['stops'] ?? null,
+                'custom' => $validated['custom'] ?? null,
             ], fn ($v) => $v !== null),
             $request->user('sanctum')?->id
         );

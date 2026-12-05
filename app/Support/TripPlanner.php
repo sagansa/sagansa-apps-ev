@@ -61,15 +61,20 @@ class TripPlanner
                 $request = $request->withHeaders(['X-API-Key' => $cfg['api_key']]);
             }
 
+            $payload = [
+                'origin' => $origin,
+                'destination' => $destination,
+                'vehicle' => $vehicle,
+                'initial_soc' => (float) ($opts['initial_soc'] ?? 90.0),
+                'arrival_soc_floor' => (float) ($opts['arrival_soc_floor'] ?? 10.0),
+                'charger_radius_km' => (float) ($opts['charger_radius_km'] ?? 3.0),
+            ];
+            // EV custom: parameters fisika dari app diteruskan ke planner.
+            if (! empty($opts['custom'])) {
+                $payload['custom'] = $opts['custom'];
+            }
             $resp = $request
-                ->post(rtrim($cfg['base_url'], '/').'/plan/quick', [
-                    'origin' => $origin,
-                    'destination' => $destination,
-                    'vehicle' => $vehicle,
-                    'initial_soc' => (float) ($opts['initial_soc'] ?? 90.0),
-                    'arrival_soc_floor' => (float) ($opts['arrival_soc_floor'] ?? 10.0),
-                    'charger_radius_km' => (float) ($opts['charger_radius_km'] ?? 3.0),
-                ])
+                ->post(rtrim($cfg['base_url'], '/').'/plan/quick', $payload)
                 ->throw()
                 ->json();
 
@@ -124,6 +129,7 @@ class TripPlanner
             $opts['arrival_soc_floor'] ?? 10.0,
             $opts['charger_radius_km'] ?? 3.0,
             $opts['stops'] ?? 'auto',
+            $opts['custom'] ?? null,
         ])));
     }
 
