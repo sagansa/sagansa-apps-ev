@@ -56,7 +56,7 @@ class CanonicalStationHydrateTest extends TestCase
         $this->assertSame('32', $canonical->kode_provinsi);
         $this->assertNull($canonical->kabupaten_kota);
         $this->assertSame('Fast Charging', $canonical->type_charge); // tier tertinggi
-        $this->assertSame('50 kW', $canonical->watt);
+        $this->assertSame('25–50 kW DC', $canonical->watt);
         $this->assertSame(2, $canonical->total_charger);
         $this->assertSame(2, $canonical->total_konektor);
 
@@ -77,7 +77,7 @@ class CanonicalStationHydrateTest extends TestCase
         $this->assertSame(2, $canonical->chargers()->count());
         $fast = $canonical->chargers()->where('type_charge', 'Fast Charging')->firstOrFail();
         $this->assertSame('Chargepoint', $fast->nama);
-        $this->assertSame('50 kW', $fast->watt);
+        $this->assertSame('25–50 kW DC', $fast->watt);
         $this->assertSame('2500', $fast->harga_pengisian);
         $this->assertSame(1, $fast->jumlah_konektor);
     }

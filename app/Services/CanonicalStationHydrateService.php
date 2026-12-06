@@ -3540,7 +3540,9 @@ class CanonicalStationHydrateService
             }
         }
 
-        return [null, null];
+        // Tanpa match → provider_id null, provider_name mentah tetap disimpan
+        // (doc kelas: fallback nama_badan_usaha raw; paritas resolveOcmProvider).
+        return [null, $name];
     }
 
     /** Gabungkan nilai string unik (non-null/non-kosong) dengan " / ". */
