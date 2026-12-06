@@ -140,4 +140,26 @@ class TripPlannerHistoryTest extends TestCase
         $this->assertSame($old->plan_uuid, $history[0]['plan_uuid']);
         $this->assertSame($newer->plan_uuid, $history[1]['plan_uuid']);
     }
+
+    /** Jalur HTTP penuh: POST /planner/quick dgn bearer sanctum (tanpa
+     *  middleware auth di route) → user tetap ter-resolve & plan tersimpan. */
+    public function test_http_quick_with_bearer_token_persists_for_the_user(): void
+    {
+        $user = User::factory()->create();
+        $uuid = '77777777-7777-4777-8777-777777777777';
+        $this->warmCache($this->plan($uuid));
+
+        $resp = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/v1/planner/quick', [
+                'origin' => ['lat' => $this->origin['lat'], 'lon' => $this->origin['lon']],
+                'destination' => ['lat' => $this->destination['lat'], 'lon' => $this->destination['lon']],
+                'vehicle' => self::VEHICLE,
+            ]);
+
+        $resp->assertOk()->assertJsonPath('status', 'ok');
+
+        $history = TripPlanner::history($user->id);
+        $this->assertCount(1, $history);
+        $this->assertEquals($user->id, (int) TripPlan::query()->find($history[0]['plan_uuid'])->user_id);
+    }
 }
