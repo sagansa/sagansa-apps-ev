@@ -121,10 +121,16 @@ class TripPlanner
             ->toArray();
     }
 
-    /** Kunci cache tingkat A — koordinat dibulatkan ±1,1 km (2 desimal). */
+    /** Versi logika planner — NAIKKAN bila keluaran planner berubah, agar
+     *  cache exact lama otomatis basi tanpa perlu flush manual (Redis). */
+    public const PLANNER_VERSION = '2026-12-06-optimizer2';
+
+    /** Kunci cache tingkat A — koordinat dibulatkan ±1,1 km (2 desimal) +
+     *  salt versi planner (keluaran lama tidak boleh disajikan lagi). */
     public static function exactCacheKey(array $origin, array $destination, string $vehicle, array $opts): string
     {
         return sprintf('planner:quick:%s', md5(json_encode([
+            self::PLANNER_VERSION,
             round((float) $origin['lat'], 2), round((float) $origin['lon'], 2),
             round((float) $destination['lat'], 2), round((float) $destination['lon'], 2),
             $vehicle,
