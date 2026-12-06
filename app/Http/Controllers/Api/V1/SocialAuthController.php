@@ -22,8 +22,10 @@ class SocialAuthController extends Controller
             'id_token' => 'required|string',
         ]);
 
+        \Illuminate\Support\Facades\Log::info('auth_google_attempt', ['len' => strlen((string) $request->id_token)]);
         $payload = $this->verifier->verifyGoogleToken($request->id_token);
         if (! $payload) {
+            \Illuminate\Support\Facades\Log::warning('auth_google_verify_failed');
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid Google ID token',

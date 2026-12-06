@@ -42,7 +42,10 @@ class SocialTokenVerifier
             }
 
             return $payloadArr;
-        } catch (Exception) {
+        } catch (Exception $e) {
+            // Verifikasi gagal senyap terlalu lama — instrumentasi penentu
+            // (expired / signature / JWKS) agar diagnosa hosting tuntas.
+            Log::warning('google_token_decode_failed', ['err' => substr($e->getMessage(), 0, 160)]);
             return null;
         }
     }
