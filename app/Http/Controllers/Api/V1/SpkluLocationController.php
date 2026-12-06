@@ -134,8 +134,11 @@ class SpkluLocationController extends Controller
     private function expandTypeChargeFilter(string $typeCharge): array
     {
         $map = [
-            'medium' => ['Medium Charging', 'Slow Charging'],
-            'standard' => ['Medium Charging', 'Slow Charging'],
+            // REVISI 2026-12-07: tier "slow" terpisah (Type 2 / AC ≤7 kW) —
+            // selaras dgn SpkluFilterConfig.normalizeSpeedId di mobile.
+            'slow' => ['Slow Charging'],
+            'medium' => ['Medium Charging'],
+            'standard' => ['Medium Charging'],
             'fast' => ['Fast Charging'],
             'ultrafast' => ['Ultra Fast Charging'],
             'ultra_fast' => ['Ultra Fast Charging'],

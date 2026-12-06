@@ -122,13 +122,31 @@ class SpkluCanonicalApiTest extends TestCase
     {
         $this->seedCanonical();
 
+        // REVISI 2026-12-07: tier "slow" terpisah — buat row Slow Charging
+        // agar pembagian medium vs slow teruji eksplisit.
+        ChargingStation::create([
+            'source' => 'esdm',
+            'source_station_id' => 'slow-uji-1',
+            'nama_lokasi' => 'SPKLU SLOW UJI',
+            'latitude' => -6.3,
+            'longitude' => 106.8,
+            'type_charge' => 'Slow Charging',
+            'availability_level' => 'unknown',
+        ]);
+
         // "fast" (speed id mobile) → label verbatim "Fast Charging"
         $response = $this->getJson('/api/v1/spklu?type_charge=fast');
         $response->assertOk();
         $this->assertCount(1, $response->json('data'));
         $this->assertSame('Fast Charging', $response->json('data.0.type_charge'));
 
-        // "medium" → "Medium Charging" + "Slow Charging"
+        // "slow" → hanya "Slow Charging" (Type 2 / AC ≤7 kW)
+        $response = $this->getJson('/api/v1/spklu?type_charge=slow');
+        $response->assertOk();
+        $this->assertCount(1, $response->json('data'));
+        $this->assertSame('Slow Charging', $response->json('data.0.type_charge'));
+
+        // "medium" → hanya "Medium Charging" — TIDAK lagi mencekup Slow
         $response = $this->getJson('/api/v1/spklu?type_charge=medium');
         $response->assertOk();
         $this->assertCount(1, $response->json('data'));
