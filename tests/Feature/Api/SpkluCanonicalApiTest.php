@@ -175,6 +175,30 @@ class SpkluCanonicalApiTest extends TestCase
         $this->getJson('/api/v1/spklu/999999')->assertNotFound();
     }
 
+    public function test_show_menyajikan_station_fetch_provider_bukan_hanya_serving_source(): void
+    {
+        // REVISI 2026-12-06: show() dulu menggate ke source = serving_source
+        // saja → detail 404 untuk SEMUA station fetch provider (voltron, hvt,
+        // dst.) padahal index menyajikannya (aturan R1b: fetch native selalu
+        // dilayani). Detail wajib memakai komposisi yang sama dengan index.
+        $station = ChargingStation::create([
+            'source' => 'hvt',
+            'source_station_id' => '66570313e31719765f4720e3',
+            'nama_lokasi' => 'SPKLU HVT Uji Detail',
+            'latitude' => -6.2,
+            'longitude' => 106.8,
+            'type_charge' => 'Ultra Fast Charging',
+            'availability_level' => 'unknown',
+            'provider_name' => 'HVT Charging',
+        ]);
+
+        $response = $this->getJson('/api/v1/spklu/' . $station->id);
+
+        $response->assertOk()
+            ->assertJsonPath('data.id', (int) $station->id)
+            ->assertJsonPath('data.type_charge', 'Ultra Fast Charging');
+    }
+
     public function test_meta_filters_sourced_from_canonical(): void
     {
         $this->seedCanonical();

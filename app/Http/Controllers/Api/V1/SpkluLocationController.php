@@ -146,9 +146,13 @@ class SpkluLocationController extends Controller
 
     public function show($id)
     {
-        $location = ChargingStation::with(['chargerBoxes.connectors', 'provider'])
-            ->where('source', config('spklu.serving_source'))
-            ->findOrFail($id);
+        // Komposisi SAMA dengan index (REVISI 2026-12-06): dulu show() menggate
+        // ke source = serving_source saja, sehingga detail 404 untuk semua
+        // station fetch provider (voltron/terra/igreen/hvt/...) padahal index
+        // menyajikannya (R1b spec kurasi 2026-12-01: fetch native selalu
+        // dilayani). baseQuery() membawa eager load chargerBoxes+provider yang
+        // sama dengan sebelumnya.
+        $location = SpkluServing::baseQuery()->findOrFail($id);
 
         return SpkluLocationResource::make($location)
             ->additional(['status' => 'success']);
