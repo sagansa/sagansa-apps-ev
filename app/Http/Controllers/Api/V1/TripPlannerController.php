@@ -33,6 +33,7 @@ class TripPlannerController extends Controller
             'custom.name' => ['nullable', 'string', 'max:40'],
             'custom.battery_kwh' => ['required_with:custom', 'numeric', 'between:2,250'],
             'custom.max_dc_kw' => ['required_with:custom', 'numeric', 'between:5,350'],
+            'battery_kwh' => ['nullable', 'numeric', 'between:2,250'],
         ]);
 
         $result = TripPlanner::quick(
@@ -44,6 +45,7 @@ class TripPlannerController extends Controller
                 'arrival_soc_floor' => $validated['arrival_soc_floor'] ?? null,
                 'charger_radius_km' => $validated['charger_radius_km'] ?? null,
                 'stops' => $validated['stops'] ?? null,
+                'battery_kwh' => $validated['battery_kwh'] ?? null,
                 'custom' => $validated['custom'] ?? null,
             ], fn ($v) => $v !== null),
             $request->user('sanctum')?->id

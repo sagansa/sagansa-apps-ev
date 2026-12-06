@@ -73,6 +73,9 @@ class TripPlanner
             if (! empty($opts['custom'])) {
                 $payload['custom'] = $opts['custom'];
             }
+            if (! empty($opts['battery_kwh'])) {
+                $payload['battery_kwh'] = (float) $opts['battery_kwh'];
+            }
             $resp = $request
                 ->post(rtrim($cfg['base_url'], '/').'/plan/quick', $payload)
                 ->throw()
@@ -130,6 +133,7 @@ class TripPlanner
             $opts['charger_radius_km'] ?? 3.0,
             $opts['stops'] ?? 'auto',
             $opts['custom'] ?? null,
+            $opts['battery_kwh'] ?? null,
         ])));
     }
 
