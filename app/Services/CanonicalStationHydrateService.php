@@ -81,8 +81,11 @@ class CanonicalStationHydrateService
     /** DayaGreen — konsumen kedua jalur generik (spec 2026-12-04). */
     public const SOURCE_DAYAGREEN = 'dayagreen';
 
+    /** ChargePlus — konsumen ketiga jalur generik (pola dayagreen 2026-12-06). */
+    public const SOURCE_CHARGE_PLUS = 'charge_plus';
+
     /** Sumber adaptor fetch yang di-serving (lihat SpkluServing::applyComposition). */
-    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_ARISTA, self::SOURCE_INVI, self::SOURCE_BUZZ_ID, self::SOURCE_HVT, self::SOURCE_DAYAGREEN];
+    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_ARISTA, self::SOURCE_INVI, self::SOURCE_BUZZ_ID, self::SOURCE_HVT, self::SOURCE_DAYAGREEN, self::SOURCE_CHARGE_PLUS];
 
     /**
      * Operator default jalur generik per source bila operator staging kosong.
@@ -93,6 +96,7 @@ class CanonicalStationHydrateService
     private const PROVIDER_SNAPSHOT_DEFAULT_OPERATOR = [
         self::SOURCE_HVT => 'HVT Charging',
         self::SOURCE_DAYAGREEN => 'Dayagreen',
+        self::SOURCE_CHARGE_PLUS => 'Charge+',
     ];
 
     /** BPS kode_provinsi → nama provinsi (title case, konsisten dgn data historis). */
