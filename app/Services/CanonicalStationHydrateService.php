@@ -87,8 +87,11 @@ class CanonicalStationHydrateService
     /** Astra Otopower — konsumen keempat jalur generik (pola charge_plus 2026-12-06). */
     public const SOURCE_ASTRA_OTOPOWER = 'astra_otopower';
 
+    /** STROOM — konsumen kelima jalur generik (pola astra_otopower 2026-12-06). */
+    public const SOURCE_STROOM = 'stroom';
+
     /** Sumber adaptor fetch yang di-serving (lihat SpkluServing::applyComposition). */
-    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_ARISTA, self::SOURCE_INVI, self::SOURCE_BUZZ_ID, self::SOURCE_HVT, self::SOURCE_DAYAGREEN, self::SOURCE_CHARGE_PLUS, self::SOURCE_ASTRA_OTOPOWER];
+    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_ARISTA, self::SOURCE_INVI, self::SOURCE_BUZZ_ID, self::SOURCE_HVT, self::SOURCE_DAYAGREEN, self::SOURCE_CHARGE_PLUS, self::SOURCE_ASTRA_OTOPOWER, self::SOURCE_STROOM];
 
     /**
      * Operator default jalur generik per source bila operator staging kosong.
@@ -101,6 +104,7 @@ class CanonicalStationHydrateService
         self::SOURCE_DAYAGREEN => 'Dayagreen',
         self::SOURCE_CHARGE_PLUS => 'Charge+',
         self::SOURCE_ASTRA_OTOPOWER => 'ASTRA OTOPOWER',
+        self::SOURCE_STROOM => 'Stroom',
     ];
 
     /** BPS kode_provinsi → nama provinsi (title case, konsisten dgn data historis). */
