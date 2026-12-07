@@ -60,6 +60,13 @@ return [
         // failover: bila planner down, plan populer tetap tersaji (desain §7.6).
         'cache_ttl' => (int) env('TRIP_PLANNER_CACHE_TTL', 1800),
         'enabled' => env('TRIP_PLANNER_ENABLED', true),
+        // Gerbang login (keputusan 2026-12-07): true = tamu ditolak 401
+        // `login_required` (app mengarahkan ke alur login). Default false —
+        // masa pengumpulan data analitik tetap terbuka.
+        'require_auth' => (bool) env('TRIP_PLANNER_REQUIRE_AUTH', false),
+        // Kuota harian per user (kerangka, 2026-12-07): 0 = tanpa batas.
+        // Aktifkan (mis. 5) saat basis pengguna membesar.
+        'daily_limit' => (int) env('TRIP_PLANNER_DAILY_LIMIT', 0),
     ],
 
 ];

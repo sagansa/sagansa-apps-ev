@@ -20,6 +20,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // turns Livewire's POST into a GET → MethodNotAllowedHttpException.
         // Trusting the proxy lets Laravel honor X-Forwarded-Proto and emit https.
         $middleware->trustProxies(at: '*');
+
+        $middleware->alias([
+            // Gerbang config-driven Trip Planner (default mati — masa analitik).
+            'trip_planner_auth' => \App\Http\Middleware\TripPlannerAuth::class,
+            'trip_planner_limit' => \App\Http\Middleware\TripPlannerDailyLimit::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //
