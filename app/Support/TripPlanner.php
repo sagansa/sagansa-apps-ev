@@ -167,7 +167,14 @@ class TripPlanner
         $corridorKey = strtolower($fromAnchor).'>'.strtolower($toAnchor).'|'.$vehicle;
 
         try {
-            $resp = Http::timeout((int) (config('services.trip_planner.timeout') ?? 45))
+            // API key wajib sama dgn jalur quick — tanpa ini planner menolak 401
+            // ("X-API-Key tidak valid") dan tingkat B tak pernah terpanas.
+            $http = Http::timeout((int) (config('services.trip_planner.timeout') ?? 45));
+            if (! empty(config('services.trip_planner.api_key'))) {
+                $http = $http->withHeaders(['X-API-Key' => config('services.trip_planner.api_key')]);
+            }
+
+            $resp = $http
                 ->post(rtrim(config('services.trip_planner.base_url'), '/').'/plan/quick', [
                     'origin' => ['lat' => $from[0], 'lon' => $from[1]],
                     'destination' => ['lat' => $to[0], 'lon' => $to[1]],
