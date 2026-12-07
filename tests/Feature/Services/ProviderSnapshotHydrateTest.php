@@ -86,11 +86,63 @@ class ProviderSnapshotHydrateTest extends TestCase
         $this->hydrate();
 
         $stats = $this->hydrate();
-
         $this->assertSame(0, $stats['created']);
         $this->assertSame(0, $stats['updated']);
         $this->assertSame(1, $stats['unchanged']);
         $this->assertSame(0, $stats['chargers']); // charger identik → nol tulis
+    }
+
+    public function test_tier_dari_label_tipe_snapshot_bila_tanpa_daya(): void
+    {
+        // REVISI 2026-12-07 (perbaikan "tanpa-id"): snapshot E-Charge/iGreen
+        // memuat label `tipe` dari klasifikasi API — dipakai saat daya null.
+        $this->importTitik([$this->titik([
+            'konektor' => [['nama' => 'CCS2', 'daya_kw' => null, 'jumlah' => 2,
+                            'status' => 'Available', 'tipe' => 'Medium Charging']],
+        ])]);
+        $this->hydrate();
+
+        $this->assertSame('Medium Charging',
+            ChargingStation::where('source', 'hvt')->first()->type_charge);
+    }
+
+    public function test_tier_dari_kelas_nama_konektor_bila_tanpa_daya_dan_tipe(): void
+    {
+        // Terra/PLN Mobile: konektor CCS2 tanpa daya & tanpa tipe → kelas
+        // konservatif DC 'Fast Charging' (25–50 kW DC), bukan tanpa-id lagi.
+        $this->importTitik([$this->titik([
+            'konektor' => [['nama' => 'CCS2', 'daya_kw' => null, 'jumlah' => 2,
+                            'status' => 'Available']],
+        ])]);
+        $this->hydrate();
+
+        $this->assertSame('Fast Charging',
+            ChargingStation::where('source', 'hvt')->first()->type_charge);
+    }
+
+    public function test_tier_ac_type2_tanpa_daya_masuk_medium(): void
+    {
+        $this->importTitik([$this->titik([
+            'konektor' => [['nama' => 'Type 2', 'daya_kw' => null, 'jumlah' => 1,
+                            'status' => null]],
+        ])]);
+        $this->hydrate();
+
+        $this->assertSame('Medium Charging',
+            ChargingStation::where('source', 'hvt')->first()->type_charge);
+    }
+
+    public function test_daya_aktual_menang_atas_label_tipe(): void
+    {
+        // Daya lebih presisi: CCS2 120 kW + tipe 'Fast Charging' → Ultra.
+        $this->importTitik([$this->titik([
+            'konektor' => [['nama' => 'CCS2', 'daya_kw' => 120, 'jumlah' => 1,
+                            'status' => 'Available', 'tipe' => 'Fast Charging']],
+        ])]);
+        $this->hydrate();
+
+        $this->assertSame('Ultra Fast Charging',
+            ChargingStation::where('source', 'hvt')->first()->type_charge);
     }
 
     public function test_prune_titik_yang_hilang_dari_snapshot(): void

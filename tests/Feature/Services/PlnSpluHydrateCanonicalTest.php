@@ -136,14 +136,31 @@ class PlnSpluHydrateCanonicalTest extends TestCase
         $this->assertSame('50 kW', $charger->watt);
     }
 
-    public function test_type_charge_tetap_null_bila_tidak_ada_daya_sama_sekali(): void
+    public function test_type_charge_dari_kelas_nama_konektor_bila_tanpa_daya_sama_sekali(): void
     {
-        // Tanpa daya konektor & tanpa daya lokasi → tetap NULL (tidak tahu).
+        // REVISI 2026-12-07 (perbaikan "tanpa-id"): tanpa daya konektor &
+        // tanpa daya lokasi → tier kelas konservatif dari NAMA konektor.
+        // CCS2 = DC → 'Fast Charging' (lantai kelas 25–50 kW DC), bukan NULL
+        // lagi — station tidak boleh lenyap dari chip kecepatan.
         $this->buatTitikTanpaDayaKonektor('91007', null);
 
         app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
 
         $st = ChargingStation::where('source', 'pln_splu')->where('source_station_id', '91007')->first();
+        $this->assertSame('Fast Charging', $st->type_charge);
+    }
+
+    public function test_type_charge_tetap_null_bila_nama_konektor_juga_tak_dikenal(): void
+    {
+        // Tanpa daya & nama konektor tak dikenali → tetap NULL (tidak tahu);
+        // tidak ada data apa pun yang bisa menandai tier.
+        $this->buatTitikTanpaDayaKonektor('91009', null, [
+            ['nama' => 'Konektor Misterius', 'daya_kw' => null, 'jumlah' => 1, 'status' => 'available'],
+        ]);
+
+        app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
+
+        $st = ChargingStation::where('source', 'pln_splu')->where('source_station_id', '91009')->first();
         $this->assertNull($st->type_charge);
     }
 

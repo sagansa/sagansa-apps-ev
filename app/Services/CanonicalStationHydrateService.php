@@ -2652,7 +2652,7 @@ class CanonicalStationHydrateService
      * Group konektor snapshot Voltron per (nama, daya) menjadi baris charger
      * — dua entry konektor identik digabung menjadi satu box dgn jumlah.
      *
-     * @return list<array{nama: string, daya_kw: float|null, jumlah_konektor: int, type_charge: string|null}>
+     * @return list<array{nama: string, daya_kw: float|null, jumlah_konektor: int, type_charge: string|null, tipe: string|null}>
      */
     private function chargerGroups($konektor, ?float $fallbackDayaKw = null): array
     {
@@ -2675,21 +2675,54 @@ class CanonicalStationHydrateService
             }
             $key = strtolower($nama).'|'.($dayaKw === null ? '' : number_format($dayaKw, 2, '.', ''));
 
+            $tipe = isset($kon['tipe']) && is_string($kon['tipe']) && trim($kon['tipe']) !== ''
+                ? trim($kon['tipe']) : null;
+
             if (! isset($groups[$key])) {
                 $groups[$key] = [
                     'nama' => $nama,
                     'daya_kw' => $dayaKw,
                     'jumlah_konektor' => 0,
+                    'tipe' => $tipe,
                 ];
+            } elseif ($groups[$key]['tipe'] === null && $tipe !== null) {
+                $groups[$key]['tipe'] = $tipe;
             }
             $groups[$key]['jumlah_konektor'] += max(1, (int) ($kon['jumlah'] ?? 1));
         }
 
         return array_map(function ($group) {
             return array_merge($group, [
-                'type_charge' => $this->deriveCanonicalTypeFromPower($group['daya_kw']),
+                // Prioritas tier (REVISI 2026-12-07): daya aktual paling
+                // presisi → label `tipe` klasifikasi API snapshot → kelas
+                // konservatif dari nama konektor. Tanpa ketiganya tetap null
+                // (station tak terdeteksi chip kecepatan, pola lama).
+                'type_charge' => $this->deriveCanonicalTypeFromPower($group['daya_kw'])
+                    ?? $group['tipe']
+                    ?? $this->kelasDariNamaKonektor($group['nama']),
             ]);
         }, array_values($groups));
+    }
+
+    /**
+     * Kelas tier konservatif dari nama konektor — dipakai hanya bila snapshot
+     * tidak menyediakan daya maupun label `tipe`. DC (CCS/CHAdeMO/GBT) diberi
+     * kelas lantai 'Fast Charging' (25–50 kW DC); AC (Type 2) 'Medium
+     * Charging' (≤22 kW AC). Nama asing → null (tetap tak terdeteksi).
+     */
+    private function kelasDariNamaKonektor(string $nama): ?string
+    {
+        $k = strtolower($nama);
+
+        if (preg_match('/ccs|chademo|gbt|\bdc\b/', $k)) {
+            return 'Fast Charging';
+        }
+
+        if (preg_match('/type\s*2|type2|\bac\b/', $k)) {
+            return 'Medium Charging';
+        }
+
+        return null;
     }
 
     /**
