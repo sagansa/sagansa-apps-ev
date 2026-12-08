@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Vehicle;
 use App\Support\TripPlanner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,19 +37,32 @@ class TripPlannerController extends Controller
             'battery_kwh' => ['nullable', 'numeric', 'between:2,250'],
         ]);
 
+        $userId = $request->user('sanctum')?->id;
+
+        $opts = array_filter([
+            'vehicle' => $validated['vehicle'] ?? null,
+            'initial_soc' => $validated['initial_soc'] ?? null,
+            'arrival_soc_floor' => $validated['arrival_soc_floor'] ?? null,
+            'charger_radius_km' => $validated['charger_radius_km'] ?? null,
+            'stops' => $validated['stops'] ?? null,
+            'battery_kwh' => $validated['battery_kwh'] ?? null,
+            'custom' => $validated['custom'] ?? null,
+        ], fn ($v) => $v !== null);
+
+        // Kapasitas efektif trip HARUS berasal dari kendaraan user (My EV) —
+        // bila request tidak override eksplisit (custom/garasi client). Tanpa
+        // ini plan memakai baterai preset default (mis. Ioniq 5 LR = 74 kWh)
+        // yang bukan kapasitas kendaraan user. Custom vehicle pakai input
+        // baterai sendiri → tidak disentuh server-side.
+        if (empty($validated['battery_kwh']) && empty($validated['custom']) && $userId) {
+            $opts['battery_kwh'] = self::vehicleBatteryKwhForUser((int) $userId);
+        }
+
         $result = TripPlanner::quick(
             ['lat' => (float) $validated['origin']['lat'], 'lon' => (float) $validated['origin']['lon']],
             ['lat' => (float) $validated['destination']['lat'], 'lon' => (float) $validated['destination']['lon']],
-            array_filter([
-                'vehicle' => $validated['vehicle'] ?? null,
-                'initial_soc' => $validated['initial_soc'] ?? null,
-                'arrival_soc_floor' => $validated['arrival_soc_floor'] ?? null,
-                'charger_radius_km' => $validated['charger_radius_km'] ?? null,
-                'stops' => $validated['stops'] ?? null,
-                'battery_kwh' => $validated['battery_kwh'] ?? null,
-                'custom' => $validated['custom'] ?? null,
-            ], fn ($v) => $v !== null),
-            $request->user('sanctum')?->id
+            $opts,
+            $userId,
         );
 
         $httpStatus = (($result['status'] ?? '') === 'ok') ? 200 : 503;
@@ -66,5 +80,25 @@ class TripPlannerController extends Controller
         $plans = TripPlanner::history($request->user()->id, $limit);
 
         return response()->json(['status' => 'ok', 'data' => $plans, 'meta' => ['count' => count($plans)]]);
+    }
+
+    /**
+     * Kapasitas baterai (kWh) dari kendaraan pertama user yang punya kapasitas
+     * valid (2–250 kWh) — null bila tidak ada. Dipakai trip planner saat request
+     * tidak override baterai eksplisit: sumber kebenaran = kendaraan user (My EV),
+     * bukan baterai preset default (mis. Ioniq 5 LR = 74 kWh).
+     */
+    private static function vehicleBatteryKwhForUser(int $userId): ?float
+    {
+        $vehicles = Vehicle::query()->where('user_id', $userId)->get();
+
+        foreach ($vehicles as $vehicle) {
+            $cap = $vehicle->battery_capacity_kwh;
+            if ($cap !== null && (float) $cap >= 2.0 && (float) $cap <= 250.0) {
+                return (float) $cap;
+            }
+        }
+
+        return null;
     }
 }

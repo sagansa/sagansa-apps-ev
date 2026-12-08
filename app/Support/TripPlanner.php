@@ -38,8 +38,9 @@ class TripPlanner
         }
 
         $vehicle = (string) ($opts['vehicle'] ?? 'hyundai-ioniq5-lr');
+        $batteryKwh = isset($opts['battery_kwh']) && $opts['battery_kwh'] !== null ? (float) $opts['battery_kwh'] : null;
 
-        $corridorKey = self::corridorKey($origin, $destination, $vehicle);
+        $corridorKey = self::corridorKey($origin, $destination, $vehicle, $batteryKwh);
 
         // Tingkat A — exact cache, pembulatan ±1,1 km (2 desimal).
         $exactKey = self::exactCacheKey($origin, $destination, $vehicle, $opts);
@@ -89,7 +90,7 @@ class TripPlanner
                 Cache::put($exactKey, $resp, $ttl);
                 self::persist($resp, $origin, $destination, $vehicle, $corridorKey, false, $userId);
                 // Tingkat B — panaskan plan koridor (sekali per koridor per 7 hari).
-                self::warmCorridor($corridorKey, $vehicle);
+                self::warmCorridor($corridorKey, $vehicle, $batteryKwh);
             } else {
                 // Rute tak ditemukan dsb. — cache singkat agar tidak hammering.
                 Cache::put($exactKey, $resp, 300);
@@ -143,8 +144,10 @@ class TripPlanner
         ])));
     }
 
-    /** "jakarta>bandung|hyundai-ioniq5-lr" — null bila salah satu tak ter-snap. */
-    public static function corridorKey(array $origin, array $destination, string $vehicle): ?string
+    /** "jkt>bdo|hyundai-ioniq5-lr|batt" — null bila salah satu anchor tak ter-snap.
+     *  Batt = kapasitas efektif plan (null → preset); membedakan koridor per
+     *  baterai supaya cache/failover tidak menyajikan plan milik baterai lain. */
+    public static function corridorKey(array $origin, array $destination, string $vehicle, ?float $batteryKwh = null): ?string
     {
         $from = self::snapAnchor($origin);
         $to = self::snapAnchor($destination);
@@ -152,11 +155,13 @@ class TripPlanner
             return null;
         }
 
-        return strtolower($from).'>'.strtolower($to).'|'.$vehicle;
+        $batt = $batteryKwh !== null ? number_format((float) $batteryKwh, 1, '.', '') : 'preset';
+
+        return strtolower($from).'>'.strtolower($to).'|'.$vehicle.'|'.$batt;
     }
 
     /** Hitung & simpan plan koridor antar dua nama anchor (tingkat B / artisan warm). */
-    public static function computeCorridor(string $fromAnchor, string $toAnchor, string $vehicle): bool
+    public static function computeCorridor(string $fromAnchor, string $toAnchor, string $vehicle, ?float $batteryKwh = null): bool
     {
         $anchors = config('trip_anchors.anchors');
         $from = $anchors[$fromAnchor] ?? null;
@@ -164,7 +169,7 @@ class TripPlanner
         if (! $from || ! $to) {
             return false;
         }
-        $corridorKey = strtolower($fromAnchor).'>'.strtolower($toAnchor).'|'.$vehicle;
+        $corridorKey = strtolower($fromAnchor).'>'.strtolower($toAnchor).'|'.$vehicle.'|'.($batteryKwh !== null ? number_format((float) $batteryKwh, 1, '.', '') : 'preset');
 
         try {
             // API key wajib sama dgn jalur quick — tanpa ini planner menolak 401
@@ -179,6 +184,7 @@ class TripPlanner
                     'origin' => ['lat' => $from[0], 'lon' => $from[1]],
                     'destination' => ['lat' => $to[0], 'lon' => $to[1]],
                     'vehicle' => $vehicle,
+                    'battery_kwh' => $batteryKwh,
                 ])
                 ->throw()
                 ->json();
@@ -262,7 +268,7 @@ class TripPlanner
         return 2 * 6371 * asin(min(1.0, sqrt($h)));
     }
 
-    private static function warmCorridor(?string $corridorKey, string $vehicle): void
+    private static function warmCorridor(?string $corridorKey, string $vehicle, ?float $batteryKwh = null): void
     {
         if (! $corridorKey || Cache::has('planner:corridor:'.$corridorKey)) {
             return;
@@ -270,7 +276,7 @@ class TripPlanner
         [$pair, $veh] = array_pad(explode('|', $corridorKey), 2, $vehicle);
         [$from, $to] = array_pad(explode('>', strtoupper($pair)), 2, null);
         if ($from && $to) {
-            self::computeCorridor($from, $to, $veh);
+            self::computeCorridor($from, $to, $veh, $batteryKwh);
         }
     }
 
