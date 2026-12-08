@@ -34,7 +34,17 @@ class SpkluLocationController extends Controller
 
         if ($request->filled('type_charge')) {
             $types = $this->expandTypeChargeFilter($request->type_charge);
-            $query->whereIn('type_charge', $types);
+            // Satu stasiun bisa punya beberapa kelas kecepatan sekaligus
+            // (HVT: station "Ultra Fast" + box AC 22 kW/7.4 kW). Kolom
+            // stations.type_charge hanya tier PRIMER (tertinggi), jadi
+            // filter juga mencocokkan tier tiap charger box — sama seperti
+            // filter lokal di aplikasi mobile (SpkluFilterConfig).
+            $query->where(function ($q) use ($types) {
+                $q->whereIn('type_charge', $types)
+                  ->orWhereHas('chargerBoxes', function ($box) use ($types) {
+                      $box->whereIn('type_charge', $types);
+                  });
+            });
         }
 
         if ($request->filled('watt')) {

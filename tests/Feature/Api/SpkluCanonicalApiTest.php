@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Models\ChargingStation;
+use App\Models\ChargingStationCharger;
 use App\Models\EsdmSinggatSpkluConnector;
 use App\Models\EsdmSinggatSpkluInstallation;
 use App\Models\EsdmSinggatSpkluStation;
@@ -151,6 +152,57 @@ class SpkluCanonicalApiTest extends TestCase
         $response->assertOk();
         $this->assertCount(1, $response->json('data'));
         $this->assertSame('Medium Charging', $response->json('data.0.type_charge'));
+    }
+
+    public function test_index_filters_match_charger_box_speed_not_only_station_tier(): void
+    {
+        $this->seedCanonical();
+
+        // HVT/GaadinEV: tier stasiun = Ultra Fast (DC 60 kW) tetapi lokasi
+        // juga punya box AC 7.4 kW. Filter ?type_charge=slow harus ikut
+        // menemukan stasiun ini walau kolom stations.type_charge = Ultra.
+        $station = ChargingStation::create([
+            'source' => 'esdm',
+            'source_station_id' => 'hvt-box-slow-1',
+            'nama_lokasi' => 'SPKLU MEDITERANIA GARDEN 1',
+            'latitude' => -6.1,
+            'longitude' => 106.7,
+            'type_charge' => 'Ultra Fast Charging',
+            'watt' => '>50 kW DC',
+            'total_konektor' => 3,
+            'availability_level' => 'unknown',
+        ]);
+
+        ChargingStationCharger::create([
+            'station_id' => $station->id,
+            'chargerbox_id' => 'box-60',
+            'type_charge' => 'Ultra Fast Charging',
+            'watt' => '60 kW',
+            'jumlah_konektor' => 2,
+        ]);
+        ChargingStationCharger::create([
+            'station_id' => $station->id,
+            'chargerbox_id' => 'box-7',
+            'type_charge' => 'Slow Charging',
+            'watt' => '7.4 kW',
+            'jumlah_konektor' => 1,
+        ]);
+
+        $slow = $this->getJson('/api/v1/spklu?type_charge=slow');
+        $slow->assertOk();
+        $this->assertContains(
+            'SPKLU MEDITERANIA GARDEN 1',
+            array_column($slow->json('data'), 'nama_lokasi'),
+            'stasiun dgn box Slow harus muncul di filter slow'
+        );
+
+        // Tidak ada box Medium → tidak ikut muncul.
+        $medium = $this->getJson('/api/v1/spklu?type_charge=medium');
+        $medium->assertOk();
+        $this->assertNotContains(
+            'SPKLU MEDITERANIA GARDEN 1',
+            array_column($medium->json('data'), 'nama_lokasi')
+        );
     }
 
     public function test_index_filters_by_provinsi_search_and_geo(): void
