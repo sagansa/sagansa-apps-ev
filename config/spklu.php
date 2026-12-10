@@ -55,11 +55,11 @@ return [
     // WAJIB: source baru di sini juga harus punya entri operator default di
     // PROVIDER_SNAPSHOT_DEFAULT_OPERATOR (CanonicalStationHydrateService) —
     // bila tidak, operator kosong auto-create Provider bernama slug source.
-    'provider_sources_generic' => ['hvt', 'dayagreen', 'charge_plus', 'astra_otopower', 'stroom'],
+    'provider_sources_generic' => ['hvt', 'dayagreen', 'charge_plus', 'astra_otopower', 'stroom', 'vinfast'],
 
     // Sanity gate import jalur generik per-source (pola *_gate_ratio di
     // atas; source tak terdaftar memakai default 0.8 di service).
-    'provider_gate_ratios' => ['hvt' => 0.8, 'dayagreen' => 0.8, 'charge_plus' => 0.8, 'astra_otopower' => 0.8, 'stroom' => 0.8],
+    'provider_gate_ratios' => ['hvt' => 0.8, 'dayagreen' => 0.8, 'charge_plus' => 0.8, 'astra_otopower' => 0.8, 'stroom' => 0.8, 'vinfast' => 0.8],
 
     // ESDM dilayani atau tidak (spec kurasi 2026-12-01: default FALSE —
     // ESDM didrop dari serving sampai proyek pemeriksaan data jangka panjang).
