@@ -3,53 +3,91 @@
 namespace Tests\Feature\Api;
 
 use App\Models\Charge;
+use App\Models\ChargeSourceMeta;
 use Illuminate\Support\Facades\Schema;
 
 class ChargeSourceColumnsTest extends ApiTestCase
 {
-    public function test_charges_has_logging_source_columns(): void
+    public function test_charges_table_has_no_source_columns(): void
     {
+        // Kolom sumber HARUS tidak ada di `charges` — sudah dipindah ke tabel meta.
         foreach ([
-            'discount_amount', 'cost_source', 'kwh_source', 'external_refs',
-            'primary_ref', 'date_source', 'billable_kwh', 'tariff_per_kwh',
-            'payment_method', 'power_kw',
+            'cost_source', 'kwh_source', 'date_source', 'discount_amount',
+            'billable_kwh', 'tariff_per_kwh', 'payment_method', 'power_kw',
+            'external_refs', 'primary_ref',
         ] as $column) {
-            $this->assertTrue(
+            $this->assertFalse(
                 Schema::connection('ev')->hasColumn('charges', $column),
-                "charges.$column harus ada"
+                "charges.$column tidak boleh ada — harus di charge_source_meta"
             );
         }
     }
 
-    public function test_kwh_source_backfilled_from_is_kwh_measured(): void
+    public function test_meta_table_has_source_columns(): void
     {
-        $measured = Charge::create([
+        foreach ([
+            'charge_id', 'cost_source', 'kwh_source', 'date_source',
+            'discount_amount', 'billable_kwh', 'tariff_per_kwh', 'payment_method',
+            'power_kw', 'external_refs', 'primary_ref', 'tariff_id',
+        ] as $column) {
+            $this->assertTrue(
+                Schema::connection('ev')->hasColumn('charge_source_meta', $column),
+                "charge_source_meta.$column harus ada"
+            );
+        }
+    }
+
+    public function test_source_accessors_work_via_meta_table(): void
+    {
+        $charge = Charge::create([
             'user_id' => $this->authUser->id,
             'date' => '2026-12-01',
             'kWh' => 10,
-            'is_kwh_measured' => true,
+            'cost_source' => 'receipt',
+            'kwh_source' => 'measured',
+            'date_source' => 'stated',
         ]);
 
-        $estimated = Charge::create([
+        $this->assertSame('receipt', $charge->fresh()->cost_source);
+        $this->assertSame('measured', $charge->fresh()->kwh_source);
+        $this->assertSame('stated', $charge->fresh()->date_source);
+    }
+
+    public function test_meta_created_only_when_source_fields_present(): void
+    {
+        // Sesi tanpa field sumber TIDAK membuat baris meta — menghindari satu
+        // baris sia-sia per sesi.
+        $plain = Charge::create([
+            'user_id' => $this->authUser->id,
+            'date' => '2026-12-01',
+            'kWh' => 10,
+        ]);
+        $this->assertNull(ChargeSourceMeta::where('charge_id', $plain->id)->first());
+
+        // Sesi dengan field sumber membuat baris meta.
+        $withSource = Charge::create([
             'user_id' => $this->authUser->id,
             'date' => '2026-12-02',
             'kWh' => 10,
-            'is_kwh_measured' => false,
+            'cost_source' => 'receipt',
         ]);
 
-        $this->assertSame('measured', $measured->fresh()->kwh_source);
-        $this->assertSame('soc_estimate', $estimated->fresh()->kwh_source);
+        $meta = ChargeSourceMeta::where('charge_id', $withSource->id)->first();
+        $this->assertNotNull($meta);
+        $this->assertSame($withSource->id, $meta->charge_id);
+        $this->assertSame('receipt', $meta->cost_source);
     }
 
-    public function test_defaults_are_conservative(): void
+    public function test_accessors_return_null_without_meta(): void
     {
         $charge = Charge::create([
             'user_id' => $this->authUser->id,
             'date' => '2026-12-03',
         ]);
 
-        $this->assertSame('unknown', $charge->fresh()->cost_source);
-        $this->assertSame('unknown', $charge->fresh()->kwh_source);
-        $this->assertSame('stated', $charge->fresh()->date_source);
+        // Tanpa baris meta, accessor mengembalikan null
+        $this->assertNull($charge->fresh()->cost_source);
+        $this->assertNull($charge->fresh()->kwh_source);
+        $this->assertNull($charge->fresh()->date_source);
     }
 }

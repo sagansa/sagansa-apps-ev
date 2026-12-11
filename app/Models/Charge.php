@@ -52,6 +52,9 @@ class Charge extends Model
         'is_kwh_measured',
         'meter_before',
         'tariff_id',
+        // Field sumber — BUKAN kolom `charges`. Mutator `set*Attribute` di
+        // bawah merutekannya ke tabel `charge_source_meta`. Tetap didaftarkan
+        // di sini agar mass assignment (Charge::create/fill) memanggil mutator.
         'discount_amount',
         'cost_source',
         'kwh_source',
@@ -73,28 +76,197 @@ class Charge extends Model
         'is_finish_charging' => false,
     ];
 
-    protected $casts = [
-        'external_refs' => 'array',
-        'discount_amount' => 'float',
-        'billable_kwh' => 'float',
-        'tariff_per_kwh' => 'float',
-        'power_kw' => 'float',
-    ];
+    /**
+     * Relasi ke metadata sumber sesi (tabel terpisah — `charges` tidak disentuh).
+     */
+    public function sourceMeta(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(ChargeSourceMeta::class, 'charge_id');
+    }
 
     /**
-     * `kwh_source` adalah sumber kebenaran baru; boolean `is_kwh_measured`
-     * lama dipertahankan dan diturunkan darinya (dua arah) agar client lama
-     * maupun baru tetap konsisten tanpa migrasi paksa di sisi pemanggil.
+     * Accessor virtual untuk kolom sumber yang hidup di `charge_source_meta`.
+     *
+     * Dipakai lewat `$charge->cost_source` supaya call site existing
+     * (resource, controller, analitik) tidak perlu tahu bahwa metadata-nya
+     * ada di tabel lain.
      */
+    public function getCostSourceAttribute(): ?string
+    {
+        return $this->sourceMetaRow()?->cost_source;
+    }
+
+    public function setCostSourceAttribute(?string $value): void
+    {
+        $this->writeSourceMeta('cost_source', $value);
+    }
+
+    public function getKwhSourceAttribute(): ?string
+    {
+        return $this->sourceMetaRow()?->kwh_source;
+    }
+
+    public function setKwhSourceAttribute(?string $value): void
+    {
+        $this->writeSourceMeta('kwh_source', $value);
+    }
+
+    public function getDateSourceAttribute(): ?string
+    {
+        return $this->sourceMetaRow()?->date_source;
+    }
+
+    public function setDateSourceAttribute(?string $value): void
+    {
+        $this->writeSourceMeta('date_source', $value);
+    }
+
+    public function getDiscountAmountAttribute(): ?float
+    {
+        return $this->sourceMetaRow()?->discount_amount;
+    }
+
+    public function setDiscountAmountAttribute(?float $value): void
+    {
+        $this->writeSourceMeta('discount_amount', $value);
+    }
+
+    public function getBillableKwhAttribute(): ?float
+    {
+        return $this->sourceMetaRow()?->billable_kwh;
+    }
+
+    public function setBillableKwhAttribute(?float $value): void
+    {
+        $this->writeSourceMeta('billable_kwh', $value);
+    }
+
+    public function getTariffPerKwhAttribute(): ?float
+    {
+        return $this->sourceMetaRow()?->tariff_per_kwh;
+    }
+
+    public function setTariffPerKwhAttribute(?float $value): void
+    {
+        $this->writeSourceMeta('tariff_per_kwh', $value);
+    }
+
+    public function getPaymentMethodAttribute(): ?string
+    {
+        return $this->sourceMetaRow()?->payment_method;
+    }
+
+    public function setPaymentMethodAttribute(?string $value): void
+    {
+        $this->writeSourceMeta('payment_method', $value);
+    }
+
+    public function getPowerKwAttribute(): ?float
+    {
+        return $this->sourceMetaRow()?->power_kw;
+    }
+
+    public function setPowerKwAttribute(?float $value): void
+    {
+        $this->writeSourceMeta('power_kw', $value);
+    }
+
+    public function getExternalRefsAttribute(): ?array
+    {
+        return $this->sourceMetaRow()?->external_refs;
+    }
+
+    public function setExternalRefsAttribute(?array $value): void
+    {
+        $this->writeSourceMeta('external_refs', $value);
+    }
+
+    public function getPrimaryRefAttribute(): ?string
+    {
+        return $this->sourceMetaRow()?->primary_ref;
+    }
+
+    public function setPrimaryRefAttribute(?string $value): void
+    {
+        $this->writeSourceMeta('primary_ref', $value);
+    }
+
+    /**
+     * Tulis satu field ke `charge_source_meta` (tabel terpisah).
+     *
+     * Meta ditulis di event `created` karena UUID baru dibuat di `performInsert()`,
+     * yang terjadi DILAMIN `saving` event chain. Untuk update, ditulis di `saving`.
+     */
+    protected function writeSourceMeta(string $field, mixed $value): void
+    {
+        if ($value === null) {
+            return;
+        }
+        $this->sourceMetaPending[$field] = $value;
+    }
+
+    /**
+     * Baris metadata sumber — null bila tabel belum ada (deploy sebelum migrasi).
+     */
+    protected function sourceMetaRow(): ?ChargeSourceMeta
+    {
+        if (! ChargeSourceMeta::tableExists()) {
+            return null;
+        }
+
+        return $this->relationLoaded('sourceMeta')
+            ? $this->getRelation('sourceMeta')
+            : $this->sourceMeta;
+    }
+
+    /** @var array<string, mixed> Field meta yang menunggu ditulis saat save. */
+    protected $sourceMetaPending = [];
+
     protected static function booted(): void
     {
+        // TIDAK ada derivasi `is_kwh_measured` <-> `kwh_source`. Yang dilakukan
+        // hook ini hanya menulis metadata ke tabel terpisah.
+
+        // Untuk CREATE: UUID dipisah dari saving event, jadi tulis di created.
+        static::created(function (Charge $charge) {
+            $pending = $charge->sourceMetaPending;
+            if (empty($pending) || ! ChargeSourceMeta::tableExists()) {
+                return;
+            }
+
+            $meta = ChargeSourceMeta::create([
+                'charge_id' => $charge->getKey(),
+            ]);
+
+            foreach ($pending as $field => $value) {
+                $meta->{$field} = $value;
+            }
+            $meta->save();
+
+            $charge->sourceMetaPending = [];
+        });
+
+        // Untuk UPDATE: UUID sudah ada, tulis langsung di saving event.
         static::saving(function (Charge $charge) {
-            if ($charge->kwh_source === null && $charge->is_kwh_measured !== null) {
-                $charge->kwh_source = $charge->is_kwh_measured ? 'measured' : 'soc_estimate';
+            $pending = $charge->sourceMetaPending;
+            if (empty($pending) || ! ChargeSourceMeta::tableExists()) {
+                return;
             }
-            if (! $charge->isDirty('is_kwh_measured') && $charge->kwh_source !== null) {
-                $charge->is_kwh_measured = $charge->kwh_source === 'measured';
+
+            if ($charge->getKey() === null && ! $charge->exists) {
+                return;
             }
+
+            $meta = ChargeSourceMeta::firstOrNew(['charge_id' => $charge->getKey()]);
+            foreach ($pending as $field => $value) {
+                if ($value === null) {
+                    continue;
+                }
+                $meta->{$field} = $value;
+            }
+            $meta->save();
+
+            $charge->sourceMetaPending = [];
         });
     }
 
