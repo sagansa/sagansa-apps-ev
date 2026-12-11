@@ -1,0 +1,70 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Models\Charge;
+use App\Models\OdometerCheckpoint;
+use App\Models\Vehicle;
+
+class ChargingAnalyticsTest extends ApiTestCase
+{
+    public function test_distance_comes_from_checkpoints(): void
+    {
+        $vehicle = Vehicle::factory()->for($this->authUser)->create();
+
+        Charge::create([
+            'user_id' => $this->authUser->id,
+            'vehicle_id' => $vehicle->id,
+            'date' => '2026-12-01',
+            'kWh' => 20,
+            'total_cost' => 50000,
+        ]);
+
+        OdometerCheckpoint::create([
+            'user_id' => $this->authUser->id, 'vehicle_id' => $vehicle->id,
+            'km' => 1000, 'captured_at' => '2026-12-01 08:00:00', 'source' => 'manual',
+        ]);
+        OdometerCheckpoint::create([
+            'user_id' => $this->authUser->id, 'vehicle_id' => $vehicle->id,
+            'km' => 1250, 'captured_at' => '2026-12-05 08:00:00', 'source' => 'manual',
+        ]);
+
+        $response = $this->getJson('/api/v1/charging-sessions/analytics?vehicle_id='.$vehicle->id.'&date_from=2026-12-01&date_to=2026-12-31');
+
+        $response->assertOk()
+            ->assertJsonPath('data.distance_source', 'checkpoint')
+            ->assertJsonPath('data.total_distance_km', 250);
+    }
+
+    public function test_without_checkpoints_distance_source_is_none(): void
+    {
+        Charge::create([
+            'user_id' => $this->authUser->id,
+            'date' => '2026-12-01',
+            'kWh' => 20,
+            'total_cost' => 50000,
+        ]);
+
+        $response = $this->getJson('/api/v1/charging-sessions/analytics?date_from=2026-12-01&date_to=2026-12-31');
+
+        $response->assertOk()
+            ->assertJsonPath('data.distance_source', 'none')
+            ->assertJsonPath('data.cost_per_km', 0);
+    }
+
+    public function test_it_counts_sessions_missing_energy_and_cost(): void
+    {
+        Charge::create([
+            'user_id' => $this->authUser->id, 'date' => '2026-12-01', 'kWh' => 10, 'total_cost' => 1000,
+        ]);
+        Charge::create([
+            'user_id' => $this->authUser->id, 'date' => '2026-12-02',
+        ]);
+
+        $response = $this->getJson('/api/v1/charging-sessions/analytics?date_from=2026-12-01&date_to=2026-12-31');
+
+        $response->assertOk()
+            ->assertJsonPath('data.sessions_missing_kwh', 1)
+            ->assertJsonPath('data.sessions_missing_cost', 1);
+    }
+}
