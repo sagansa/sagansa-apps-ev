@@ -16,8 +16,21 @@ use Illuminate\Support\Facades\Auth;
  */
 class OdometerCheckpointController extends Controller
 {
+    /** 503 (bukan 500) bila migrasi belum dijalankan — deploy-before-migrate aman. */
+    private function migrationRequired(): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => 'Checkpoint odometer belum tersedia. Jalankan migrasi database.',
+        ], 503);
+    }
+
     public function index(Request $request): JsonResponse
     {
+        if (! OdometerCheckpoint::tableExists()) {
+            return $this->migrationRequired();
+        }
+
         $request->validate(['vehicle_id' => 'required|uuid']);
 
         $rows = OdometerCheckpoint::where('user_id', Auth::id())
@@ -42,6 +55,10 @@ class OdometerCheckpointController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        if (! OdometerCheckpoint::tableExists()) {
+            return $this->migrationRequired();
+        }
+
         $validated = $request->validate([
             'vehicle_id' => 'required|uuid',
             'km' => 'required|numeric|min:0',

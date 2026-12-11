@@ -14,10 +14,23 @@ use Illuminate\Support\Facades\Auth;
  */
 class EnergyProfileController extends Controller
 {
+    /** 503 (bukan 500) bila migrasi belum dijalankan — deploy-before-migrate aman. */
+    private function migrationRequired(): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => 'Profil energi belum tersedia. Jalankan migrasi database.',
+        ], 503);
+    }
+
     public function __construct(private readonly PlnTariffService $tariffs) {}
 
     public function show(): JsonResponse
     {
+        if (! UserEnergyProfile::tableExists()) {
+            return $this->migrationRequired();
+        }
+
         $profile = UserEnergyProfile::forUser(Auth::id());
 
         return response()->json([
@@ -34,6 +47,10 @@ class EnergyProfileController extends Controller
 
     public function update(Request $request): JsonResponse
     {
+        if (! UserEnergyProfile::tableExists()) {
+            return $this->migrationRequired();
+        }
+
         $validated = $request->validate([
             'default_tariff_id' => 'required|string|max:100',
             'ppj_rate' => 'nullable|numeric|min:0|max:0.5',
