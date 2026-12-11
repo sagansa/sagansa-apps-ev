@@ -7,7 +7,9 @@ use App\Models\Battery;
 use App\Models\Charge;
 use App\Models\ChargingStation;
 use App\Models\FuelPrice;
+use App\Models\OdometerCheckpoint;
 use App\Models\Vehicle;
+use App\Services\HomeChargingCostService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -113,7 +115,11 @@ class ChargingSessionController extends Controller
         if (! empty($validated['vehicle_id'])) {
             $previous = $this->latestForVehicle($validated['vehicle_id']);
             $vehicle = Vehicle::find($validated['vehicle_id']);
-            $validated['km_before'] = $previous?->km_now ?? $vehicle?->initial_odometer;
+            $checkpoint = $this->latestCheckpointFor($validated['vehicle_id']);
+
+            $validated['km_before'] = $previous?->km_now
+                ?? $checkpoint?->km
+                ?? $vehicle?->initial_odometer;
             $validated['finish_charging_before'] = $previous?->finish_charging_now;
         }
 
@@ -143,13 +149,33 @@ class ChargingSessionController extends Controller
         // Lokasi custom/home TIDAK di-create inline lagi. Alur 2-langkah:
         // mobile POST /my/charging-locations dulu → dapat charger_location_id →
         // kirim di sini. Session tanpa lokasi tetap valid (riwayat vehicle-only).
+        //
+        // `start_at`/`end_at` hanya dipakai untuk menghitung diskon; tidak ada
+        // kolomnya di `charges`, jadi diambil dulu lalu dibuang.
+        $window = array_intersect_key($validated, array_flip(['start_at', 'end_at']));
+        unset($validated['start_at'], $validated['end_at']);
+
+        $validated['user_id'] = Auth::id();
+        $validated = app(HomeChargingCostService::class)->apply($validated, null, $window);
+
         $charge = Charge::create(array_merge(
-            ['user_id' => Auth::id()],
             $validated,
             $this->stationSnapshot($request),
         ));
 
         $charge->load(['vehicle', 'battery', 'chargingStation', 'chargerLocation', 'charger']);
+
+        // Km di sesi juga menjadi checkpoint odometer (kompatibilitas + data
+        // lama tetap menghasilkan checkpoint). Sesi tanpa km tidak membuat baris.
+        if ($charge->km_now !== null && $charge->vehicle_id !== null) {
+            OdometerCheckpoint::create([
+                'user_id' => $charge->user_id,
+                'vehicle_id' => $charge->vehicle_id,
+                'km' => (float) $charge->km_now,
+                'captured_at' => $charge->date ?? now(),
+                'source' => 'manual',
+            ]);
+        }
 
         return response()->json([
             'success' => true,
@@ -178,6 +204,12 @@ class ChargingSessionController extends Controller
             return $this->forbidden();
         }
         $validated = $this->validateSession($request, requireOwnership: true, partial: true);
+
+        // `start_at`/`end_at` hanya untuk hitung diskon — lihat store().
+        $window = array_intersect_key($validated, array_flip(['start_at', 'end_at']));
+        unset($validated['start_at'], $validated['end_at']);
+
+        $validated = app(HomeChargingCostService::class)->apply($validated, $chargingSession, $window);
 
         // Kendaraan asli sebelum update — bila vehicle_id berubah, rantai odometer
         // kedua kendaraan (lama & baru) harus dihitung ulang.
@@ -272,6 +304,16 @@ class ChargingSessionController extends Controller
             ->where('vehicle_id', $vehicleId)
             ->latest('date')
             ->latest('created_at')
+            ->first();
+    }
+
+    /** Checkpoint odometer terakhir kendaraan — fallback saat sesi terakhir tanpa km. */
+    public function latestCheckpointFor(string $vehicleId): ?OdometerCheckpoint
+    {
+        return OdometerCheckpoint::where('user_id', Auth::id())
+            ->where('vehicle_id', $vehicleId)
+            ->orderByDesc('captured_at')
+            ->orderByDesc('id')
             ->first();
     }
 
@@ -503,7 +545,7 @@ class ChargingSessionController extends Controller
         }
 
         $sessions = (clone $query)->get([
-            'id', 'date', 'kWh', 'total_cost', 'km_before', 'km_now',
+            'id', 'date', 'kWh', 'total_cost', 'cost_source', 'km_before', 'km_now',
             'start_charging_now', 'finish_charging_now', 'finish_charging_before',
         ]);
 
@@ -544,6 +586,26 @@ class ChargingSessionController extends Controller
         // Efficiency & cost — metrik pakai energi/biaya yang diatribusikan ke
         // jarak sesi (atribusi), bukan kWh mentah, agar akurat saat sesi
         // finish != batas pengisian sesi sebelumnya (rasio = 1 saat sama).
+        $checkpointKm = $this->checkpointDistanceKm($request);
+
+        $distanceSource = 'none';
+        if ($checkpointKm !== null) {
+            $totalKm = $checkpointKm;
+            $distanceSource = 'checkpoint';
+        } elseif ($totalKm > 0) {
+            $distanceSource = 'session';
+        }
+
+        // Sesi tanpa kWh/biaya harus terlihat sebagai "belum lengkap", bukan 0.
+        // `total_cost` default DB 0 sehingga sesi kosong tidak selalu NULL;
+        // sesi gratis (`cost_source = free`) tetap dihitung punya biaya.
+        $sessionsMissingKwh = $sessions->filter(
+            fn ($s) => $s->kWh === null || (float) $s->kWh <= 0
+        )->count();
+        $sessionsMissingCost = $sessions->filter(
+            fn ($s) => (float) ($s->total_cost ?? 0) <= 0 && ($s->cost_source ?? 'unknown') !== 'free'
+        )->count();
+
         $kwhPer100km = $totalKm > 0 ? ($attributedKwh / $totalKm) * 100 : 0;
         $kmPerKwh = $attributedKwh > 0 ? $totalKm / $attributedKwh : 0;
         $costPerKm = $totalKm > 0 ? $attributedCost / $totalKm : 0;
@@ -563,6 +625,9 @@ class ChargingSessionController extends Controller
                 'total_energy_kwh' => round($totalKwh, 2),
                 'total_cost' => round($totalCost, 0),
                 'total_distance_km' => round($totalKm, 1),
+                'distance_source' => $distanceSource,
+                'sessions_missing_kwh' => $sessionsMissingKwh,
+                'sessions_missing_cost' => $sessionsMissingCost,
                 'cost_per_kwh' => round($costPerKwh, 0),
                 'cost_per_km' => round($costPerKm, 0),
                 'kwh_per_100km' => round($kwhPer100km, 2),
@@ -573,6 +638,33 @@ class ChargingSessionController extends Controller
                 'bbm_km_used' => round($bbm['km'], 1),
             ],
         ]);
+    }
+
+    /**
+     * Jarak periode dari checkpoint odometer (pertama → terakhir).
+     *
+     * Lebih akurat daripada menjumlah delta per sesi karena mencakup seluruh
+     * jarak tempuh, bukan hanya antar-charging. Null bila <2 checkpoint.
+     */
+    private function checkpointDistanceKm(Request $request): ?float
+    {
+        if (! $request->filled('vehicle_id')) {
+            return null;
+        }
+
+        $rows = OdometerCheckpoint::where('user_id', Auth::id())
+            ->where('vehicle_id', $request->string('vehicle_id')->toString())
+            ->when($request->filled('date_from'), fn ($q) => $q->where('captured_at', '>=', $request->date_from.' 00:00:00'))
+            ->when($request->filled('date_to'), fn ($q) => $q->where('captured_at', '<=', $request->date_to.' 23:59:59'))
+            ->orderBy('captured_at')
+            ->orderBy('id')
+            ->get(['km']);
+
+        if ($rows->count() < 2) {
+            return null;
+        }
+
+        return max((float) $rows->last()->km - (float) $rows->first()->km, 0.0);
     }
 
     /**
@@ -852,6 +944,19 @@ class ChargingSessionController extends Controller
             'is_kwh_measured' => $sometimes.'boolean',
             'meter_before' => $sometimes.'nullable|numeric|min:0',
             'tariff_id' => $sometimes.'nullable|string|max:100',
+            'discount_amount' => $sometimes.'nullable|numeric|min:0',
+            'cost_source' => $sometimes.'nullable|in:receipt,computed,free,unknown',
+            'kwh_source' => $sometimes.'nullable|in:measured,meter_delta,soc_estimate,reconciled,unknown',
+            'date_source' => $sometimes.'nullable|in:stated,inferred',
+            'billable_kwh' => $sometimes.'nullable|numeric|min:0',
+            'tariff_per_kwh' => $sometimes.'nullable|numeric|min:0',
+            'payment_method' => $sometimes.'nullable|string|max:40',
+            'power_kw' => $sometimes.'nullable|numeric|min:0',
+            'external_refs' => $sometimes.'nullable|array',
+            'primary_ref' => $sometimes.'nullable|string|max:100',
+            // Hanya dipakai untuk menghitung diskon home; tidak disimpan.
+            'start_at' => $sometimes.'nullable|date',
+            'end_at' => $sometimes.'nullable|date',
             'parking' => $sometimes.'nullable|numeric|min:0',
             'street_lighting_tax' => $sometimes.'nullable|numeric|min:0',
             'value_added_tax' => $sometimes.'nullable|numeric|min:0',
