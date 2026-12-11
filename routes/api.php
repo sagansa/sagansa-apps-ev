@@ -9,14 +9,18 @@ use App\Http\Controllers\Api\V1\ChargerLocationController;
 use App\Http\Controllers\Api\V1\ChargingSessionController;
 use App\Http\Controllers\Api\V1\ContributorController;
 use App\Http\Controllers\Api\V1\DualSourceLocationController;
+use App\Http\Controllers\Api\V1\EnergyProfileController;
 use App\Http\Controllers\Api\V1\FuelPriceController;
 use App\Http\Controllers\Api\V1\HomeChargingDiscountController;
+use App\Http\Controllers\Api\V1\HomeLocationController;
 use App\Http\Controllers\Api\V1\InternalSpkluIngestController;
 use App\Http\Controllers\Api\V1\InternalSpkluCurationController;
 use App\Http\Controllers\Api\V1\LocationCategoryController;
 use App\Http\Controllers\Api\V1\LocationReportController;
 use App\Http\Controllers\Api\V1\MonetizationController;
+use App\Http\Controllers\Api\V1\OdometerCheckpointController;
 use App\Http\Controllers\Api\V1\PlnChargerLocationController;
+use App\Http\Controllers\Api\V1\PlnTariffController;
 use App\Http\Controllers\Api\V1\ProviderController;
 use App\Http\Controllers\Api\V1\ScrapeIngestController;
 use App\Http\Controllers\Api\V1\SocialAuthController;
@@ -183,6 +187,8 @@ Route::prefix('v1')->group(function () {
         Route::apiResource('vehicles', VehicleController::class);
         Route::apiResource('charging-locations', ChargerLocationController::class)->except(['index', 'show']);
         Route::apiResource('my/charging-locations', UserChargerLocationController::class)->only(['index', 'store', 'update', 'destroy']);
+        // Lokasi "Rumah" satu tap (get-or-create). Harus SEBELUM route ber-param.
+        Route::post('/my/charging-locations/home', [HomeLocationController::class, 'store']);
         // Buat/pakai-ulang charger location dari data All Map (station PLN).
         // Harus SEBELUM route {chargingLocation}/chargers agar literal path
         // tidak tertelan param.
@@ -196,6 +202,15 @@ Route::prefix('v1')->group(function () {
         Route::get('/charging-sessions/latest', [ChargingSessionController::class, 'latest']);
         Route::get('/charging-sessions/journey', [ChargingSessionController::class, 'journey']);
         Route::apiResource('charging-sessions', ChargingSessionController::class);
+
+        // Tarif PLN + profil golongan user (sumber biaya home server-side).
+        Route::get('/pln-tariffs', [PlnTariffController::class, 'index']);
+        Route::get('/my/energy-profile', [EnergyProfileController::class, 'show']);
+        Route::put('/my/energy-profile', [EnergyProfileController::class, 'update']);
+
+        // Checkpoint odometer — terpisah dari sesi charging.
+        Route::get('/odometer-checkpoints', [OdometerCheckpointController::class, 'index']);
+        Route::post('/odometer-checkpoints', [OdometerCheckpointController::class, 'store']);
         Route::get('/fuel-prices', [FuelPriceController::class, 'index']);
         Route::apiResource('state-of-health', StateOfHealthController::class);
         Route::get('/state-of-health/{vehicleId}/trend-analysis', [StateOfHealthController::class, 'trendAnalysis']);
