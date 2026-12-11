@@ -96,7 +96,11 @@ class TripPlanner
                 if (! $hasVia) {
                     Cache::put($exactKey, $resp, $ttl);
                 }
-                self::persist($resp, $origin, $destination, $vehicle, $corridorKey, false, $userId);
+                // Rute `via` unik & segar: JANGAN simpan dgn corridor_key —
+                // plan ini tidak boleh disajikan sebagai plan koridor user lain
+                // maupun dipakai failover DB. Riwayat user tetap dicatat.
+                self::persist($resp, $origin, $destination, $vehicle,
+                    $hasVia ? null : $corridorKey, false, $userId);
                 // Tingkat B — panaskan plan koridor (sekali per koridor per 7 hari).
                 if (! $hasVia) {
                     self::warmCorridor($corridorKey, $vehicle, $batteryKwh);
@@ -110,8 +114,9 @@ class TripPlanner
         } catch (\Throwable $e) {
             Log::warning('TripPlanner: planner tidak dapat dihubungi', ['error' => $e->getMessage()]);
 
-            // Tingkat C — failover: plan koridor dari DB.
-            if ($corridorKey && ($fb = self::failoverFromDb($corridorKey))) {
+            // Tingkat C — failover: plan koridor dari DB. Rute `via` tidak
+            // punya koridor (plan segar), jadi tidak boleh failover.
+            if (! $hasVia && $corridorKey && ($fb = self::failoverFromDb($corridorKey))) {
                 return $fb;
             }
 

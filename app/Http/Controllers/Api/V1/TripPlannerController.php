@@ -35,8 +35,11 @@ class TripPlannerController extends Controller
             'custom.battery_kwh' => ['required_with:custom', 'numeric', 'between:2,250'],
             'custom.max_dc_kw' => ['required_with:custom', 'numeric', 'between:5,350'],
             'battery_kwh' => ['nullable', 'numeric', 'between:2,250'],
-            'via.lat' => ['nullable', 'numeric', 'between:-11,7'],
-            'via.lon' => ['nullable', 'numeric', 'between:94,142'],
+            // `via` opsional, tetapi bila dikirim wajib punya lat+lon — tanpa
+            // koordinat planner tidak bisa menambah waypoint/stop wajib.
+            'via' => ['nullable', 'array'],
+            'via.lat' => ['required_with:via', 'numeric', 'between:-11,7'],
+            'via.lon' => ['required_with:via', 'numeric', 'between:94,142'],
             'via.name' => ['nullable', 'string', 'max:120'],
         ]);
 
@@ -106,8 +109,14 @@ class TripPlannerController extends Controller
             'include_exit_toll' => ['nullable', 'boolean'],
         ]);
 
+        // Null eksplisit (mis. mobile mengirim semua field opsional = null)
+        // TIDAK boleh diteruskan: field non-Optional planner (arrival_soc_floor,
+        // search_radius_km, include_exit_toll, vehicle) menolak None. Buang di
+        // sini agar planner memakai default-nya.
+        $payload = array_filter($validated, fn ($v) => $v !== null);
+
         $result = TripPlanner::alternative(
-            $validated, $request->user('sanctum')?->id);
+            $payload, $request->user('sanctum')?->id);
 
         $httpStatus = (($result['status'] ?? '') === 'ok') ? 200 : 503;
 
