@@ -45,7 +45,10 @@ class TripPlanner
         // Tingkat A — exact cache, pembulatan ±1,1 km (2 desimal).
         $exactKey = self::exactCacheKey($origin, $destination, $vehicle, $opts);
 
-        if ($hit = Cache::get($exactKey)) {
+        // Rute dengan `via` unik & segar: lewati exact cache + warming koridor.
+        $hasVia = ! empty($opts['via']);
+
+        if (! $hasVia && ($hit = Cache::get($exactKey))) {
             // Cache kena: respons tidak dihitung ulang, tapi plan tetap dicatat
             // utk user ini — riwayat per-user tidak boleh kosong hanya karena
             // sesi guest / user lain lebih dulu menghitung parameter yang sama.
@@ -77,6 +80,9 @@ class TripPlanner
             if (! empty($opts['battery_kwh'])) {
                 $payload['battery_kwh'] = (float) $opts['battery_kwh'];
             }
+            if ($hasVia) {
+                $payload['via'] = $opts['via'];
+            }
             $resp = $request
                 ->post(rtrim($cfg['base_url'], '/').'/plan/quick', $payload)
                 ->throw()
@@ -87,11 +93,15 @@ class TripPlanner
             }
 
             if (($resp['status'] ?? '') === 'ok') {
-                Cache::put($exactKey, $resp, $ttl);
+                if (! $hasVia) {
+                    Cache::put($exactKey, $resp, $ttl);
+                }
                 self::persist($resp, $origin, $destination, $vehicle, $corridorKey, false, $userId);
                 // Tingkat B — panaskan plan koridor (sekali per koridor per 7 hari).
-                self::warmCorridor($corridorKey, $vehicle, $batteryKwh);
-            } else {
+                if (! $hasVia) {
+                    self::warmCorridor($corridorKey, $vehicle, $batteryKwh);
+                }
+            } elseif (! $hasVia) {
                 // Rute tak ditemukan dsb. — cache singkat agar tidak hammering.
                 Cache::put($exactKey, $resp, 300);
             }
@@ -106,6 +116,38 @@ class TripPlanner
             }
 
             return ['status' => 'error', 'detail' => 'planner tidak dapat dihubungi', 'fallback' => true];
+        }
+    }
+
+    /**
+     * Runtime "charger penuh": alternatif terdekat + plan baru via kandidat.
+     * Tanpa exact cache, corridor warming, atau failover DB — data harus segar.
+     */
+    public static function alternative(array $payload, ?int $userId = null): array
+    {
+        $cfg = config('services.trip_planner');
+        if (! ($cfg['enabled'] ?? true)) {
+            return ['status' => 'error', 'detail' => 'planner dinonaktifkan (TRIP_PLANNER_ENABLED=false)'];
+        }
+
+        try {
+            $request = Http::timeout((int) ($cfg['timeout'] ?? 120));
+            if (! empty($cfg['api_key'])) {
+                $request = $request->withHeaders(['X-API-Key' => $cfg['api_key']]);
+            }
+            $resp = $request
+                ->post(rtrim($cfg['base_url'], '/').'/plan/alternative', $payload)
+                ->throw()
+                ->json();
+            if (! is_array($resp)) {
+                return ['status' => 'error', 'detail' => 'respons planner tidak valid'];
+            }
+
+            return $resp;
+        } catch (\Throwable $e) {
+            Log::warning('TripPlanner: alternative gagal', ['error' => $e->getMessage()]);
+
+            return ['status' => 'error', 'detail' => 'planner tidak dapat dihubungi', 'fallback' => false];
         }
     }
 
@@ -124,7 +166,7 @@ class TripPlanner
 
     /** Versi logika planner — NAIKKAN bila keluaran planner berubah, agar
      *  cache exact lama otomatis basi tanpa perlu flush manual (Redis). */
-    public const PLANNER_VERSION = '2026-12-06-optimizer2';
+    public const PLANNER_VERSION = '2026-12-11-toll-first';
 
     /** Kunci cache tingkat A — koordinat dibulatkan ±1,1 km (2 desimal) +
      *  salt versi planner (keluaran lama tidak boleh disajikan lagi). */
@@ -141,6 +183,7 @@ class TripPlanner
             $opts['stops'] ?? 'auto',
             $opts['custom'] ?? null,
             $opts['battery_kwh'] ?? null,
+            $opts['via'] ?? null,
         ])));
     }
 

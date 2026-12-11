@@ -35,6 +35,9 @@ class TripPlannerController extends Controller
             'custom.battery_kwh' => ['required_with:custom', 'numeric', 'between:2,250'],
             'custom.max_dc_kw' => ['required_with:custom', 'numeric', 'between:5,350'],
             'battery_kwh' => ['nullable', 'numeric', 'between:2,250'],
+            'via.lat' => ['nullable', 'numeric', 'between:-11,7'],
+            'via.lon' => ['nullable', 'numeric', 'between:94,142'],
+            'via.name' => ['nullable', 'string', 'max:120'],
         ]);
 
         $userId = $request->user('sanctum')?->id;
@@ -47,6 +50,7 @@ class TripPlannerController extends Controller
             'stops' => $validated['stops'] ?? null,
             'battery_kwh' => $validated['battery_kwh'] ?? null,
             'custom' => $validated['custom'] ?? null,
+            'via' => $validated['via'] ?? null,
         ], fn ($v) => $v !== null);
 
         // Kapasitas efektif trip HARUS berasal dari kendaraan user (My EV) —
@@ -64,6 +68,46 @@ class TripPlannerController extends Controller
             $opts,
             $userId,
         );
+
+        $httpStatus = (($result['status'] ?? '') === 'ok') ? 200 : 503;
+
+        return response()->json([
+            'status' => ($result['status'] ?? '') === 'ok' ? 'ok' : 'error',
+            'data' => $result,
+        ], $httpStatus);
+    }
+
+    /**
+     * Runtime "charger penuh": cari alternatif terdekat (termasuk keluar tol)
+     * plus plan baru via kandidat terpilih. Proxy tipis tanpa cache/failover.
+     */
+    public function alternative(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'current.lat' => ['required', 'numeric', 'between:-11,7'],
+            'current.lon' => ['required', 'numeric', 'between:94,142'],
+            'current.soc' => ['nullable', 'numeric', 'between:1,100'],
+            'failed.lat' => ['required', 'numeric', 'between:-11,7'],
+            'failed.lon' => ['required', 'numeric', 'between:94,142'],
+            'failed.name' => ['nullable', 'string', 'max:120'],
+            'failed.charger_id' => ['nullable', 'string', 'max:64'],
+            'destination.lat' => ['required', 'numeric', 'between:-11,7'],
+            'destination.lon' => ['required', 'numeric', 'between:94,142'],
+            'vehicle' => ['nullable', 'string', 'max:64'],
+            'custom' => ['nullable', 'array'],
+            'custom.name' => ['nullable', 'string', 'max:40'],
+            'custom.battery_kwh' => ['required_with:custom', 'numeric', 'between:2,250'],
+            'custom.max_dc_kw' => ['required_with:custom', 'numeric', 'between:5,350'],
+            'custom.ac_kw' => ['nullable', 'numeric', 'between:0,22.5'],
+            'battery_kwh' => ['nullable', 'numeric', 'between:2,250'],
+            'consumption_km_per_kwh' => ['nullable', 'numeric', 'between:2.5,33'],
+            'arrival_soc_floor' => ['nullable', 'numeric', 'between:1,50'],
+            'search_radius_km' => ['nullable', 'numeric', 'between:5,50'],
+            'include_exit_toll' => ['nullable', 'boolean'],
+        ]);
+
+        $result = TripPlanner::alternative(
+            $validated, $request->user('sanctum')?->id);
 
         $httpStatus = (($result['status'] ?? '') === 'ok') ? 200 : 503;
 

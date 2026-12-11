@@ -57,6 +57,8 @@ Route::prefix('v1')->group(function () {
     Route::get('/pln-charging-locations', [PlnChargerLocationController::class, 'index']);
     Route::post('/planner/quick', [TripPlannerController::class, 'quick'])
         ->middleware(['trip_planner_auth', 'trip_planner_limit']);
+    Route::post('/planner/alternative', [TripPlannerController::class, 'alternative'])
+        ->middleware(['trip_planner_auth', 'trip_planner_limit']);
     Route::get('/planner/history', [TripPlannerController::class, 'history'])
         ->middleware('auth:sanctum');
     Route::get('/location-categories', [LocationCategoryController::class, 'index']);
