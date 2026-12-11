@@ -8,6 +8,7 @@ use App\Models\Charge;
 use App\Models\ChargingStation;
 use App\Models\FuelPrice;
 use App\Models\OdometerCheckpoint;
+use App\Models\UserEnergyProfile;
 use App\Models\Vehicle;
 use App\Services\HomeChargingCostService;
 use Illuminate\Http\JsonResponse;
@@ -167,7 +168,14 @@ class ChargingSessionController extends Controller
 
         // Km di sesi juga menjadi checkpoint odometer (kompatibilitas + data
         // lama tetap menghasilkan checkpoint). Sesi tanpa km tidak membuat baris.
-        if ($charge->km_now !== null && $charge->vehicle_id !== null) {
+        // Checkpoint otomatis hanya bila user opting-in mode jarak-checkpoint.
+        // Tanpa itu, tabel checkpoint tidak bertambah untuk user existing.
+        if (
+            $charge->km_now !== null
+            && $charge->vehicle_id !== null
+            && OdometerCheckpoint::tableExists()
+            && UserEnergyProfile::useCheckpointDistance((int) Auth::id())
+        ) {
             OdometerCheckpoint::create([
                 'user_id' => $charge->user_id,
                 'vehicle_id' => $charge->vehicle_id,
@@ -310,6 +318,10 @@ class ChargingSessionController extends Controller
     /** Checkpoint odometer terakhir kendaraan — fallback saat sesi terakhir tanpa km. */
     public function latestCheckpointFor(string $vehicleId): ?OdometerCheckpoint
     {
+        if (! OdometerCheckpoint::tableExists()) {
+            return null;
+        }
+
         return OdometerCheckpoint::where('user_id', Auth::id())
             ->where('vehicle_id', $vehicleId)
             ->orderByDesc('captured_at')
@@ -586,7 +598,12 @@ class ChargingSessionController extends Controller
         // Efficiency & cost — metrik pakai energi/biaya yang diatribusikan ke
         // jarak sesi (atribusi), bukan kWh mentah, agar akurat saat sesi
         // finish != batas pengisian sesi sebelumnya (rasio = 1 saat sama).
-        $checkpointKm = $this->checkpointDistanceKm($request);
+        // Jarak dari checkpoint HANYA bila user opting-in. Tanpa itu,
+        // `total_distance_km` untuk user yang sudah punya data berubah —
+        // dan seluruh metrik turunan ikut berubah.
+        $checkpointKm = UserEnergyProfile::useCheckpointDistance((int) Auth::id())
+            ? $this->checkpointDistanceKm($request)
+            : null;
 
         $distanceSource = 'none';
         if ($checkpointKm !== null) {
@@ -648,7 +665,7 @@ class ChargingSessionController extends Controller
      */
     private function checkpointDistanceKm(Request $request): ?float
     {
-        if (! $request->filled('vehicle_id')) {
+        if (! $request->filled('vehicle_id') || ! OdometerCheckpoint::tableExists()) {
             return null;
         }
 

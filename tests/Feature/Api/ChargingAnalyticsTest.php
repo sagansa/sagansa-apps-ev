@@ -12,6 +12,15 @@ class ChargingAnalyticsTest extends ApiTestCase
     {
         $vehicle = Vehicle::factory()->for($this->authUser)->create();
 
+        // Jarak dari checkpoint hanya berlaku bila user opting-in. Default
+        // tetap memakai delta sesi (lihat FaseAIsolationTest).
+        \App\Models\UserEnergyProfile::create([
+            'user_id' => $this->authUser->id,
+            'default_tariff_id' => 'r1-1300-2200',
+            'ppj_rate' => 0.0,
+            'use_checkpoint_distance' => true,
+        ]);
+
         Charge::create([
             'user_id' => $this->authUser->id,
             'vehicle_id' => $vehicle->id,

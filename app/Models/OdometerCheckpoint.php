@@ -20,6 +20,16 @@ class OdometerCheckpoint extends Model
         'note',
     ];
 
+    /**
+     * Guard deploy-sebelum-migrasi: pola sama dengan `ProviderAlias`.
+     * Tanpa ini, query ke tabel yang belum ada menjatuhkan halaman sesi.
+     */
+    public static function tableExists(): bool
+    {
+        return \Illuminate\Support\Facades\Schema::connection('ev')
+            ->hasTable('odometer_checkpoints');
+    }
+
     protected $casts = [
         'km' => 'float',
         'captured_at' => 'datetime',

@@ -67,18 +67,18 @@ class HomeChargingCostService
 
         $userId = (int) ($validated['user_id'] ?? $existing?->user_id);
 
-        $tariffId = $validated['tariff_id'] ?? null;
-        if (! $tariffId) {
-            $profile = UserEnergyProfile::forUser($userId);
-            $tariffId = $profile?->default_tariff_id;
-        }
-
-        $tariff = $tariffId ? $this->tariffs->find((string) $tariffId) : null;
-        if ($tariff === null) {
+        // Sumber tarif HANYA profil user. `tariff_id` dari request sengaja
+        // DIABAIKAN sebagai pemicu: profil yang terisi adalah sinyal opt-in
+        // eksplisit, sedangkan request bisa datang dari client lama.
+        $profile = UserEnergyProfile::forUser($userId);
+        if ($profile === null || ! $profile->default_tariff_id) {
             return $validated;
         }
 
-        $profile = UserEnergyProfile::forUser($userId);
+        $tariff = $this->tariffs->find((string) $profile->default_tariff_id);
+        if ($tariff === null) {
+            return $validated;
+        }
         $start = $window['start_at'] ?? null;
         $end = $window['end_at'] ?? null;
 

@@ -56,6 +56,14 @@ class OdometerCheckpointTest extends ApiTestCase
     {
         $vehicle = Vehicle::factory()->for($this->authUser)->create();
 
+        // Checkpoint otomatis hanya bila user opting-in mode jarak-checkpoint.
+        \App\Models\UserEnergyProfile::create([
+            'user_id' => $this->authUser->id,
+            'default_tariff_id' => 'r1-1300-2200',
+            'ppj_rate' => 0.0,
+            'use_checkpoint_distance' => true,
+        ]);
+
         $this->postJson('/api/v1/charging-sessions', [
             'vehicle_id' => $vehicle->id,
             'station_name' => 'SPKLU Uji',
