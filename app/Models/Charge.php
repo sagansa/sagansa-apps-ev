@@ -52,6 +52,16 @@ class Charge extends Model
         'is_kwh_measured',
         'meter_before',
         'tariff_id',
+        'discount_amount',
+        'cost_source',
+        'kwh_source',
+        'external_refs',
+        'primary_ref',
+        'date_source',
+        'billable_kwh',
+        'tariff_per_kwh',
+        'payment_method',
+        'power_kw',
     ];
 
     /**
@@ -62,6 +72,31 @@ class Charge extends Model
     protected $attributes = [
         'is_finish_charging' => false,
     ];
+
+    protected $casts = [
+        'external_refs' => 'array',
+        'discount_amount' => 'float',
+        'billable_kwh' => 'float',
+        'tariff_per_kwh' => 'float',
+        'power_kw' => 'float',
+    ];
+
+    /**
+     * `kwh_source` adalah sumber kebenaran baru; boolean `is_kwh_measured`
+     * lama dipertahankan dan diturunkan darinya (dua arah) agar client lama
+     * maupun baru tetap konsisten tanpa migrasi paksa di sisi pemanggil.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Charge $charge) {
+            if ($charge->kwh_source === null && $charge->is_kwh_measured !== null) {
+                $charge->kwh_source = $charge->is_kwh_measured ? 'measured' : 'soc_estimate';
+            }
+            if (! $charge->isDirty('is_kwh_measured') && $charge->kwh_source !== null) {
+                $charge->is_kwh_measured = $charge->kwh_source === 'measured';
+            }
+        });
+    }
 
     public function vehicle()
     {
