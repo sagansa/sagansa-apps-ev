@@ -22,3 +22,10 @@ yarn-error.log
 /.vscode
 
 .vemto_settings
+
+# Credential lokal — jangan pernah masuk repo backend
+**/client_secret*.json
+**/service-account*.json
+keystore.properties
+*.jks
+*.keystore

@@ -55,11 +55,19 @@ return [
     // WAJIB: source baru di sini juga harus punya entri operator default di
     // PROVIDER_SNAPSHOT_DEFAULT_OPERATOR (CanonicalStationHydrateService) —
     // bila tidak, operator kosong auto-create Provider bernama slug source.
-    'provider_sources_generic' => ['hvt', 'dayagreen', 'charge_plus', 'astra_otopower', 'stroom'],
+    'provider_sources_generic' => ['hvt', 'dayagreen', 'charge_plus', 'astra_otopower', 'stroom', 'starvo', 'mypertamina'],
 
     // Sanity gate import jalur generik per-source (pola *_gate_ratio di
     // atas; source tak terdaftar memakai default 0.8 di service).
-    'provider_gate_ratios' => ['hvt' => 0.8, 'dayagreen' => 0.8, 'charge_plus' => 0.8, 'astra_otopower' => 0.8, 'stroom' => 0.8],
+    'provider_gate_ratios' => ['hvt' => 0.8, 'dayagreen' => 0.8, 'charge_plus' => 0.8, 'astra_otopower' => 0.8, 'stroom' => 0.8, 'starvo' => 0.8, 'mypertamina' => 0.8],
+
+    // Filter operator per-point jalur generik (keputusan 2026-12-14): source
+    // yang terdaftar hanya meng-ingest titik ber-operator di allowlist —
+    // sisanya dibuang SEBELUM gate (counter `excluded` di stats import).
+    // MyPertamina multi-brand (CAZGO/VOLTRON/IGREEN+ dkk. sudah tercakup
+    // snapshot provider masing-masing) — hanya brand PERTAMINA yang lolos.
+    // Ejaan nilai lowercase-trim (dicocokkan dengan operator ternormalisasi).
+    'provider_source_operator_filters' => ['mypertamina' => ['pertamina']],
 
     // ESDM dilayani atau tidak (spec kurasi 2026-12-01: default FALSE —
     // ESDM didrop dari serving sampai proyek pemeriksaan data jangka panjang).

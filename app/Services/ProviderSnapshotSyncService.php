@@ -36,7 +36,7 @@ class ProviderSnapshotSyncService
 
     /**
      * @param  array{metadata?: array<string, mixed>, points?: array<int, mixed>}  $snapshot
-     * @return array{imported: int, updated: int, pruned: int, jumlah: int, baseline: int}
+     * @return array{imported: int, updated: int, pruned: int, excluded: int, jumlah: int, baseline: int}
      */
     public function import(array $snapshot): array
     {
@@ -62,6 +62,38 @@ class ProviderSnapshotSyncService
             }
         }
 
+        // Filter operator per-source (spklu.provider_source_operator_filters;
+        // keputusan 2026-12-14): mypertamina multi-brand — hanya PERTAMINA
+        // yang di-ingest, brand lain sudah tercakup snapshot provider
+        // masing-masing. Titik di luar allowlist dibuang SEBELUM gate agar
+        // baseline membandingkan angka sejenis; ejaan allowlist &
+        // operator sama-sama lowercase-trim. Source tanpa entri tidak
+        // berubah perilaku.
+        $allowlist = array_map(
+            fn (string $op) => mb_strtolower(trim($op)),
+            (array) config("spklu.provider_source_operator_filters.{$this->source}", [])
+        );
+        $excluded = 0;
+        if ($allowlist !== []) {
+            $points = array_values(array_filter(
+                $points,
+                function (array $point) use ($allowlist, &$excluded): bool {
+                    $operator = mb_strtolower(trim((string) ($point['operator'] ?? '')));
+                    if (in_array($operator, $allowlist, true)) {
+                        return true;
+                    }
+                    $excluded++;
+
+                    return false;
+                }
+            ));
+            if ($points === []) {
+                throw ValidationException::withMessages([
+                    'points' => 'semua titik di luar allowlist operator — import ditolak.',
+                ]);
+            }
+        }
+
         // Baseline dihitung SEBELUM replace — gate melindungi dataset aktif.
         $baseline = ProviderPoint::query()->where('source', $this->source)->count();
         $ratio = (float) config("spklu.provider_gate_ratios.{$this->source}", 0.8);
@@ -78,7 +110,7 @@ class ProviderSnapshotSyncService
             ? Carbon::parse($snapshot['metadata']['diambil_pada'])
             : now();
 
-        $stats = ['imported' => 0, 'updated' => 0, 'pruned' => 0, 'jumlah' => count($points), 'baseline' => $baseline];
+        $stats = ['imported' => 0, 'updated' => 0, 'pruned' => 0, 'excluded' => $excluded, 'jumlah' => count($points), 'baseline' => $baseline];
         $ids = [];
 
         DB::connection('ev')->transaction(function () use ($points, $diambil, &$stats, &$ids): void {
