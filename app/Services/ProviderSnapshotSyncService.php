@@ -94,6 +94,36 @@ class ProviderSnapshotSyncService
             }
         }
 
+        // MyWULING list aggregates several catalog categories; only Dealer
+        // locations belong in this provider source. Missing IDs fail closed.
+        if ($this->source === 'mywuling') {
+            $dealerCategoryId = (string) config('spklu.mywuling_dealer_category_id', '2');
+            $points = array_values(array_filter(
+                $points,
+                function (array $point) use ($dealerCategoryId, &$excluded): bool {
+                    $mywuling = $point['mywuling'] ?? null;
+                    $sortId = is_array($mywuling) ? ($mywuling['charging_sort'] ?? null) : null;
+                    $sortId = is_string($sortId) || is_int($sortId)
+                        ? trim((string) $sortId)
+                        : null;
+                    if ($sortId === $dealerCategoryId) {
+                        return true;
+                    }
+                    $excluded++;
+
+                    return false;
+                }
+            ));
+            if ($points === []) {
+                throw ValidationException::withMessages([
+                    'points' => sprintf(
+                        'tidak ada titik kategori Dealer (charging_sort=%s) — import ditolak.',
+                        $dealerCategoryId
+                    ),
+                ]);
+            }
+        }
+
         // Baseline dihitung SEBELUM replace — gate melindungi dataset aktif.
         $baseline = ProviderPoint::query()->where('source', $this->source)->count();
         $ratio = (float) config("spklu.provider_gate_ratios.{$this->source}", 0.8);
