@@ -93,16 +93,28 @@
 
                 <h3>5. Penyimpanan &amp; Keamanan</h3>
                 <p>
-                    Data disimpan di server kami selama akun Anda aktif, lalu dihapus atau
-                    dianonimkan secara permanen setelah Anda menghapus akun. Kami menerapkan
-                    langkah teknis dan organisasi yang wajar untuk melindungi data — termasuk
-                    enkripsi transport HTTPS — namun tidak ada sistem yang sepenuhnya bebas risiko.
+                    Penghapusan akun saat ini menggunakan <em>soft-delete</em>: baris akun tetap
+                    tersimpan dengan penanda <code>deleted_at</code> dan akses akun dicabut. Beberapa
+                    kolom identitas akun diubah atau dikosongkan, token akses dicabut, dan entitlement
+                    langganan lokal dihapus. Proses ini tidak menghapus secara fisik seluruh data akun.
+                </p>
+                <p>
+                    Data relasional seperti riwayat charging, kendaraan, data baterai, dan catatan lain
+                    yang terkait dengan akun dapat tetap tersimpan untuk menjaga integritas catatan
+                    layanan. Penghapusan akun juga tidak membatalkan langganan yang dikelola melalui
+                    Apple App Store atau Google Play; langganan tersebut harus dibatalkan terpisah di
+                    store terkait. Untuk memulai permintaan, buka
+                    <a href="https://ev.sagansa.id/account-deletion">halaman penghapusan akun</a>.
+                </p>
+                <p>
+                    Kami menerapkan langkah teknis dan organisasi yang wajar untuk melindungi data —
+                    termasuk enkripsi transport HTTPS — namun tidak ada sistem yang sepenuhnya bebas risiko.
                 </p>
 
                 <h3>6. Hak Anda</h3>
                 <ul>
                     <li><strong>Akses &amp; koreksi:</strong> perbarui data profil dan kendaraan langsung di dalam aplikasi (tab Akun).</li>
-                    <li><strong>Penghapusan:</strong> hapus akun secara permanen dari tab Akun &rarr; Hapus Akun; data terkait akun dihapus dari Layanan.</li>
+                    <li><strong>Penghapusan akun:</strong> ajukan melalui tab Akun &rarr; Hapus Akun di aplikasi atau <a href="https://ev.sagansa.id/account-deletion">halaman penghapusan akun</a>. Akun diberi soft-delete; data relasional tertentu dapat tetap tersimpan, sebagaimana dijelaskan di bagian retensi.</li>
                     <li><strong>Menarik persetujuan iklan:</strong> melalui pengaturan pelacakan/consent sebagaimana dijelaskan di bagian 2, atau dengan berlangganan &ldquo;Bebas Iklan&rdquo;.</li>
                     <li><strong>Keluhan:</strong> sampaikan melalui halaman <a href="{{ route('contact') }}">kontak</a> kami.</li>
                 </ul>

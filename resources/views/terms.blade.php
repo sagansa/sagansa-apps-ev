@@ -41,10 +41,13 @@
                 </p>
                 <p>
                     Anda bertanggung jawab menjaga kerahasiaan kredensial akun Anda dan untuk seluruh
-                    aktivitas yang terjadi melalui akun tersebut. Anda dapat menghapus akun kapan
-                    saja dari aplikasi (tab Akun &rarr; Hapus Akun). Penghapusan akun bersifat
-                    permanen dan menghapus data pribadi Anda dari Layanan, sebagaimana dijelaskan di
-                    Kebijakan Privasi.
+                    aktivitas yang terjadi melalui akun tersebut. Anda dapat mengajukan penghapusan
+                    akun dari aplikasi (tab Akun &rarr; Hapus Akun) atau melalui
+                    <a href="https://ev.sagansa.id/account-deletion">halaman penghapusan akun</a>.
+                    Proses penghapusan menggunakan soft-delete dan sebagian data terkait dapat tetap
+                    tersimpan, sebagaimana dijelaskan di Kebijakan Privasi. Penghapusan akun tidak
+                    otomatis membatalkan langganan Apple App Store atau Google Play; jika Anda memiliki
+                    langganan aktif, batalkan melalui store terkait.
                 </p>
 
                 <h3>3. Konten yang Anda Kirim (Review &amp; Foto)</h3>

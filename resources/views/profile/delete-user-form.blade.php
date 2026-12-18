@@ -4,12 +4,12 @@
     </x-slot>
 
     <x-slot name="description">
-        {{ __('Permanently delete your account.') }}
+        {{ __('Tandai akun sebagai dihapus.') }}
     </x-slot>
 
     <x-slot name="content">
         <div class="max-w-xl text-sm text-gray-600">
-            {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain.') }}
+            {{ __('Penghapusan akun menggunakan soft-delete: akses akun dicabut, tetapi baris akun dan sebagian data terkait dapat tetap tersimpan. Proses ini tidak menghapus seluruh riwayat secara fisik. Lihat Kebijakan Privasi untuk rincian retensi data dan pembatalan langganan store.') }}
         </div>
 
         <div class="mt-5">
@@ -25,7 +25,7 @@
             </x-slot>
 
             <x-slot name="content">
-                {{ __('Are you sure you want to delete your account? Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.') }}
+                {{ __('Apakah Anda yakin ingin menghapus akun? Akun akan ditandai sebagai dihapus dan aksesnya dicabut. Beberapa data terkait tetap tersimpan, sebagaimana dijelaskan dalam Kebijakan Privasi. Masukkan kata sandi untuk mengonfirmasi.') }}
 
                 <div class="mt-4" x-data="{}" x-on:confirming-delete-user.window="setTimeout(() => $refs.password.focus(), 250)">
                     <x-input type="password" class="mt-1 block w-3/4"

@@ -1,6 +1,6 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AccountDeletionController;
 use App\Http\Controllers\AppDownloadController;
 use App\Http\Controllers\EmailLinkVerificationController;
 use App\Http\Controllers\EvController;
@@ -8,8 +8,10 @@ use App\Http\Controllers\PlnChargerLocationController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\TesterExportController;
 use App\Http\Controllers\YouTubeCollectionController;
-use Filament\Http\Controllers\Auth\LoginController;
-use Filament\Http\Controllers\Auth\RegisterController;
+use App\Http\Middleware\RedirectPublicPages;
+use Illuminate\Support\Facades\Route;
+use Laravel\Jetstream\Http\Controllers\Livewire\PrivacyPolicyController;
+use Laravel\Jetstream\Http\Controllers\Livewire\TermsOfServiceController;
 
 // Route::get('/', function () {
 //     return view('ev
@@ -40,6 +42,19 @@ Route::get('/email/verify-link/{id}/{hash}', [EmailLinkVerificationController::c
     ->middleware(['signed', 'throttle:10,1'])
     ->name('verification.verify');
 
+// Permintaan penghapusan akun tersedia tanpa login, termasuk akun OAuth.
+Route::get('/account-deletion', [AccountDeletionController::class, 'showRequestForm'])
+    ->name('account-deletion.request-form');
+Route::post('/account-deletion/request', [AccountDeletionController::class, 'requestDeletion'])
+    ->middleware('throttle:5,1')
+    ->name('account-deletion.request');
+Route::get('/account-deletion/confirm/{id}/{hash}', [AccountDeletionController::class, 'showConfirmation'])
+    ->middleware(['signed', 'throttle:5,1'])
+    ->name('account-deletion.confirm');
+Route::post('/account-deletion/confirm/{id}/{hash}', [AccountDeletionController::class, 'confirm'])
+    ->middleware(['signed', 'throttle:5,1'])
+    ->name('account-deletion.confirm.post');
+
 Route::get('/', [EvController::class, 'plnMap'])->name('home');
 
 // QR pintar download app — konten QR di popup desktop mengarah ke sini agar
@@ -52,7 +67,7 @@ Route::get('/download', AppDownloadController::class)->name('app.download');
 // akses manual dialihkan 302 ke homepage; hanya homepage & /admin/login
 // yang boleh diakses publik. Endpoint AJAX homepage di bawah sengaja
 // di luar grup karena masih dipakai halaman `/`.
-Route::middleware(\App\Http\Middleware\RedirectPublicPages::class)->group(function () {
+Route::middleware(RedirectPublicPages::class)->group(function () {
     Route::get('/pln-map', [EvController::class, 'plnMap'])->name('pln-map');
     Route::get('/map', [EvController::class, 'map'])->name('map');
     Route::get('/providers', [EvController::class, 'providers'])->name('providers');
@@ -88,7 +103,7 @@ Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap')
 // Syarat & Ketentuan + Kebijakan Privasi — URL pendek untuk link paywall
 // (wajib bagi auto-renewable subscription — App Store Guideline 3.1.2).
 // Alih ke controller Jetstream yang sama dengan /terms-of-service & /privacy-policy.
-Route::get('/terms', [\Laravel\Jetstream\Http\Controllers\Livewire\TermsOfServiceController::class, 'show'])
+Route::get('/terms', [TermsOfServiceController::class, 'show'])
     ->name('terms.short');
-Route::get('/privacy', [\Laravel\Jetstream\Http\Controllers\Livewire\PrivacyPolicyController::class, 'show'])
+Route::get('/privacy', [PrivacyPolicyController::class, 'show'])
     ->name('privacy.short');

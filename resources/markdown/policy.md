@@ -55,7 +55,11 @@ Kami hanya membagikan data dalam batas berikut:
 
 ## Retensi dan Penghapusan Data
 
-Data akun dan data terkait disimpan selama akun Anda aktif. Anda dapat menghapus akun dan datanya kapan saja langsung dari aplikasi: tab **Akun → Hapus Akun**. Setelah penghapusan, data pribadi Anda dihapus dari sistem produksi kami, kecuali data yang wajib disimpan menurut hukum (mis. catatan transaksi keuangan) yang disimpan dalam bentuk anonim.
+Penghapusan akun saat ini menggunakan *soft-delete*: baris akun tetap tersimpan dengan penanda `deleted_at` dan akses akun dicabut. Beberapa kolom identitas akun diubah atau dikosongkan, token akses dicabut, dan entitlement langganan lokal dihapus. Proses ini tidak menghapus secara fisik seluruh data akun.
+
+Data relasional seperti riwayat charging, kendaraan, data baterai, dan catatan lain yang terkait dengan akun dapat tetap tersimpan untuk menjaga integritas catatan layanan. Penghapusan akun tidak membatalkan langganan yang dikelola melalui Apple App Store atau Google Play; langganan tersebut harus dibatalkan terpisah di store terkait.
+
+Anda dapat memulai permintaan dari [halaman penghapusan akun](https://ev.sagansa.id/account-deletion) atau dari tab **Akun → Hapus Akun** di aplikasi.
 
 ## Keamanan
 
@@ -63,7 +67,7 @@ Kami melindungi data dengan enkripsi transportasi (HTTPS/TLS), autentikasi berba
 
 ## Hak Anda
 
-Anda berhak mengakses, memperbaiki, atau meminta penghapusan data pribadi Anda, menarik persetujuan pemrosesan tertentu, dan mengajukan keberatan atas pemrosesan. Permintaan dapat dikirim ke kontak di bawah; untuk penghapusan menyeluruh cukup gunakan fitur Hapus Akun di dalam aplikasi.
+Anda berhak mengakses, memperbaiki, atau meminta penghapusan data pribadi Anda, menarik persetujuan pemrosesan tertentu, dan mengajukan keberatan atas pemrosesan. Untuk memulai penghapusan akun, gunakan fitur **Akun → Hapus Akun** di aplikasi atau [halaman penghapusan akun](https://ev.sagansa.id/account-deletion). Penghapusan menggunakan soft-delete; data relasional yang dijelaskan pada bagian Retensi dapat tetap tersimpan dan tidak diklaim terhapus menyeluruh. Untuk pertanyaan tentang data yang dipertahankan, hubungi kontak di bawah.
 
 ## Anak-Anak
 
