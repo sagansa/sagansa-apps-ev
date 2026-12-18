@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Resources\ChargingSessionResource;
 use App\Models\Battery;
 use App\Models\Charge;
+use App\Models\ChargeSourceMeta;
 use App\Models\ChargingStation;
 use App\Models\FuelPrice;
 use App\Models\OdometerCheckpoint;
@@ -556,8 +557,12 @@ class ChargingSessionController extends Controller
             $query->where('date', '<=', $request->date_to);
         }
 
-        $sessions = (clone $query)->get([
-            'id', 'date', 'kWh', 'total_cost', 'cost_source', 'km_before', 'km_now',
+        $analyticsQuery = clone $query;
+        if (ChargeSourceMeta::tableExists()) {
+            $analyticsQuery->with('sourceMeta');
+        }
+        $sessions = $analyticsQuery->get([
+            'id', 'date', 'kWh', 'total_cost', 'km_before', 'km_now',
             'start_charging_now', 'finish_charging_now', 'finish_charging_before',
         ]);
 

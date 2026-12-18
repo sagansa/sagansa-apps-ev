@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Models\Charge;
 use App\Models\OdometerCheckpoint;
 use App\Models\Vehicle;
+use Illuminate\Support\Facades\DB;
 
 class ChargingAnalyticsTest extends ApiTestCase
 {
@@ -59,6 +60,37 @@ class ChargingAnalyticsTest extends ApiTestCase
         $response->assertOk()
             ->assertJsonPath('data.distance_source', 'none')
             ->assertJsonPath('data.cost_per_km', 0);
+    }
+
+    public function test_analytics_reads_cost_source_from_meta_table(): void
+    {
+        Charge::create([
+            'user_id' => $this->authUser->id,
+            'date' => '2026-12-01',
+            'kWh' => 10,
+            'total_cost' => 0,
+            'cost_source' => 'free',
+        ]);
+
+        $connection = DB::connection();
+        $connection->flushQueryLog();
+        $connection->enableQueryLog();
+
+        $response = $this->getJson('/api/v1/charging-sessions/analytics');
+        $chargeQueries = collect($connection->getQueryLog())
+            ->pluck('query')
+            ->map(static fn (string $sql) => strtolower(str_replace(['"', '`'], '', $sql)))
+            ->filter(static fn (string $sql) => str_contains($sql, 'from charges'));
+
+        $connection->disableQueryLog();
+
+        $this->assertNotEmpty($chargeQueries);
+        $this->assertStringNotContainsString('cost_source', $chargeQueries->implode("\n"));
+        $response
+            ->assertOk()
+            ->assertJsonPath('data.total_sessions', 1)
+            ->assertJsonPath('data.total_energy_kwh', 10)
+            ->assertJsonPath('data.sessions_missing_cost', 0);
     }
 
     public function test_it_counts_sessions_missing_energy_and_cost(): void
