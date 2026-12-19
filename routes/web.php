@@ -107,3 +107,9 @@ Route::get('/terms', [TermsOfServiceController::class, 'show'])
     ->name('terms.short');
 Route::get('/privacy', [PrivacyPolicyController::class, 'show'])
     ->name('privacy.short');
+
+// Versi Bahasa Inggris kebijakan privasi — untuk reviewer App Store dan
+// pengguna UI Inggris. Statis: teks ditulis langsung di view (terjemahan
+// setia dari policy.blade.php), sehingga tidak lewat controller Jetstream.
+// Harus tetap di luar grup RedirectPublicPages.
+Route::get('/en/privacy', fn () => view('policy-en'))->name('privacy.en');

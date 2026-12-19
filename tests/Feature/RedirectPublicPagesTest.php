@@ -75,6 +75,7 @@ class RedirectPublicPagesTest extends TestCase
             'app.download',        // QR download — pendukung mobile
             'terms.short',         // link paywall App Store
             'privacy.short',       // link paywall App Store
+            'privacy.en',          // versi Inggris kebijakan privasi (App Store)
             'sitemap',             // sitemap.xml
             'verification.verify', // verifikasi email user mobile
             'get.cities',          // AJAX homepage
