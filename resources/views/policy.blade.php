@@ -8,6 +8,9 @@
             <div class="w-full sm:max-w-2xl mt-6 p-6 bg-white shadow-md overflow-hidden sm:rounded-lg prose">
                 <h2>Kebijakan Privasi</h2>
                 <p>Terakhir diperbarui: 22 Agustus 2026</p>
+                <p class="text-sm">
+                    <a href="{{ route('privacy.en') }}" class="underline">English version</a>
+                </p>
 
                 <p>
                     Kebijakan ini menjelaskan bagaimana EV Charge ID (&ldquo;kami&rdquo;) mengumpulkan,
