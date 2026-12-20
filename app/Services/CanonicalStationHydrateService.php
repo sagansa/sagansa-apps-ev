@@ -104,8 +104,11 @@ class CanonicalStationHydrateService
     /** Parking+ — snapshot per lokasi dengan beberapa chargepoint/gun. */
     public const SOURCE_PARKING_PLUS = 'parking_plus';
 
+    /** Cazgo — snapshot per lokasi (AC/DC, tarif per kWh, skip 0 charger saat hydrate). */
+    public const SOURCE_CAZGO = 'cazgo';
+
     /** Sumber adaptor fetch yang di-serving (lihat SpkluServing::applyComposition). */
-    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_ARISTA, self::SOURCE_INVI, self::SOURCE_BUZZ_ID, self::SOURCE_HVT, self::SOURCE_DAYAGREEN, self::SOURCE_CHARGE_PLUS, self::SOURCE_ASTRA_OTOPOWER, self::SOURCE_STROOM, self::SOURCE_STARVO, self::SOURCE_MYPERTAMINA, self::SOURCE_MYWULING, self::SOURCE_PARKING_PLUS];
+    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_ARISTA, self::SOURCE_INVI, self::SOURCE_BUZZ_ID, self::SOURCE_HVT, self::SOURCE_DAYAGREEN, self::SOURCE_CHARGE_PLUS, self::SOURCE_ASTRA_OTOPOWER, self::SOURCE_STROOM, self::SOURCE_STARVO, self::SOURCE_MYPERTAMINA, self::SOURCE_MYWULING, self::SOURCE_PARKING_PLUS, self::SOURCE_CAZGO];
 
     /**
      * Operator default jalur generik per source bila operator staging kosong.
@@ -123,6 +126,7 @@ class CanonicalStationHydrateService
         self::SOURCE_MYPERTAMINA => 'Pertamina',
         self::SOURCE_MYWULING => 'Wuling',
         self::SOURCE_PARKING_PLUS => 'Parking+',
+        self::SOURCE_CAZGO => 'Cazgo',
     ];
 
     /** BPS kode_provinsi → nama provinsi (title case, konsisten dgn data historis). */
