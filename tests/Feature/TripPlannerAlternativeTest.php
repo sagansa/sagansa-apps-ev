@@ -209,4 +209,67 @@ class TripPlannerAlternativeTest extends TestCase
         ])->assertStatus(503)->assertJsonPath('status', 'error')
             ->assertJsonMissingPath('data.source');
     }
+
+    /** Failover DB hanya melayani plan dgn versi logika planner yang aktif. */
+    public function test_quick_failover_only_serves_current_planner_version(): void
+    {
+        config(['services.trip_planner.enabled' => true]);
+        Cache::flush();
+
+        $corridor = TripPlanner::corridorKey($this->origin, $this->destination,
+            'hyundai-ioniq5-lr', null);
+        $this->assertNotNull($corridor);
+
+        // Plan versi LAMA (mis. pra-toll-max, rute bisa non-tol) — tidak boleh
+        // disajikan sebagai failover seolah hasil segar.
+        TripPlan::query()->create([
+            'plan_uuid' => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+            'origin_lat' => $this->origin['lat'], 'origin_lon' => $this->origin['lon'],
+            'dest_lat' => $this->destination['lat'], 'dest_lon' => $this->destination['lon'],
+            'corridor_key' => $corridor, 'is_corridor' => true,
+            'vehicle' => 'hyundai-ioniq5-lr',
+            'planner_version' => '2026-12-11-toll-first', 'summary' => [],
+            'response' => ['status' => 'ok', 'plan_uuid' => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'],
+        ]);
+
+        Http::fake(['*/plan/quick' => Http::response('down', 500)]);
+
+        $this->postJson('/api/v1/planner/quick', [
+            'origin' => $this->origin,
+            'destination' => $this->destination,
+            'vehicle' => 'hyundai-ioniq5-lr',
+        ])->assertStatus(503)->assertJsonPath('status', 'error');
+    }
+
+    public function test_quick_failover_serves_current_version_plan_with_note(): void
+    {
+        config(['services.trip_planner.enabled' => true]);
+        Cache::flush();
+
+        $corridor = TripPlanner::corridorKey($this->origin, $this->destination,
+            'hyundai-ioniq5-lr', null);
+        $uuid = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+
+        TripPlan::query()->create([
+            'plan_uuid' => $uuid,
+            'origin_lat' => $this->origin['lat'], 'origin_lon' => $this->origin['lon'],
+            'dest_lat' => $this->destination['lat'], 'dest_lon' => $this->destination['lon'],
+            'corridor_key' => $corridor, 'is_corridor' => true,
+            'vehicle' => 'hyundai-ioniq5-lr',
+            'planner_version' => TripPlanner::PLANNER_VERSION, 'summary' => [],
+            'response' => ['status' => 'ok', 'plan_uuid' => $uuid,
+                'route' => ['distance_km' => 765.1]],
+        ]);
+
+        Http::fake(['*/plan/quick' => Http::response('down', 500)]);
+
+        $this->postJson('/api/v1/planner/quick', [
+            'origin' => $this->origin,
+            'destination' => $this->destination,
+            'vehicle' => 'hyundai-ioniq5-lr',
+        ])->assertOk()->assertJsonPath('status', 'ok')
+            ->assertJsonPath('data.source', 'db_fallback')
+            ->assertJsonPath('data.plan_uuid', $uuid)
+            ->assertJsonPath('data._note', fn ($note) => $note !== null);
+    }
 }

@@ -20,7 +20,7 @@ class TripPlan extends Model
 
     protected $fillable = [
         'plan_uuid', 'user_id', 'origin_lat', 'origin_lon', 'dest_lat', 'dest_lon',
-        'corridor_key', 'is_corridor', 'vehicle', 'summary', 'response',
+        'corridor_key', 'is_corridor', 'vehicle', 'planner_version', 'summary', 'response',
     ];
 
     protected $casts = [

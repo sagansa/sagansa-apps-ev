@@ -170,8 +170,10 @@ class TripPlanner
     }
 
     /** Versi logika planner — NAIKKAN bila keluaran planner berubah, agar
-     *  cache exact lama otomatis basi tanpa perlu flush manual (Redis). */
-    public const PLANNER_VERSION = '2026-12-11-toll-first';
+     *  cache exact lama otomatis basi tanpa perlu flush manual (Redis).
+     *  2026-12-21: opsi costing Valhalla toll-max (use_highways + booth cost
+     *  5 s) — plan lama (rute bisa non-tol) tidak boleh disajikan lagi. */
+    public const PLANNER_VERSION = '2026-12-21-toll-max';
 
     /** Kunci cache tingkat A — koordinat dibulatkan ±1,1 km (2 desimal) +
      *  salt versi planner (keluaran lama tidak boleh disajikan lagi). */
@@ -342,6 +344,7 @@ class TripPlanner
                 'dest_lat' => $destination['lat'], 'dest_lon' => $destination['lon'],
                 'corridor_key' => $corridorKey, 'is_corridor' => $isCorridor,
                 'vehicle' => $vehicle,
+                'planner_version' => self::PLANNER_VERSION,
                 'summary' => [
                     'distance_km' => $resp['route']['distance_km'] ?? null,
                     'duration_min' => $resp['route']['duration_min'] ?? null,
@@ -361,8 +364,12 @@ class TripPlanner
 
     private static function failoverFromDb(string $corridorKey): ?array
     {
+        // Hanya plan dgn versi logika planner yang AKTIF boleh jadi failover —
+        // plan versi lama (mis. pra-toll-max, rute bisa non-tol) lebih berbahaya
+        // daripada error jujur; plan tanpa stempel (legacy) ikut disingkirkan.
         $plan = TripPlan::query()
             ->where('corridor_key', $corridorKey)
+            ->where('planner_version', self::PLANNER_VERSION)
             ->latest()
             ->first();
 
