@@ -49,7 +49,7 @@ class MyhyundaiGenericIngestTest extends TestCase
                 'kota' => 'South Jakarta',
                 'provinsi' => null,
                 'kode_pos' => '12870',
-                'operator' => 'My Hyundai EV',
+                'operator' => 'Hyundai',
                 'status' => 'aktif',
                 'jumlah_poin' => 4,
                 'konektor' => [
@@ -86,7 +86,7 @@ class MyhyundaiGenericIngestTest extends TestCase
                 'kota' => 'East Jakarta',
                 'provinsi' => null,
                 'kode_pos' => '13220',
-                'operator' => 'My Hyundai EV',
+                'operator' => 'Hyundai',
                 'status' => null,
                 'jumlah_poin' => null,
                 'konektor' => [],
@@ -114,7 +114,7 @@ class MyhyundaiGenericIngestTest extends TestCase
     {
         parent::setUp();
         config(['spklu.ingest_token' => 'rahasia-ingest']);
-        Provider::query()->create(['name' => 'My Hyundai EV', 'status' => 1]);
+        Provider::query()->create(['name' => 'Hyundai', 'status' => 1]);
     }
 
     public function test_ingest_menerima_dua_titik_dan_menghidrasi_chargepoint(): void
@@ -145,8 +145,8 @@ class MyhyundaiGenericIngestTest extends TestCase
         ])->assertOk();
 
         $kasablanka = $this->stasiun('659b571068ff798638703a2e');
-        $this->assertSame('My Hyundai EV', $kasablanka->provider_name);
-        $this->assertSame('My Hyundai EV', $kasablanka->nama_badan_usaha);
+        $this->assertSame('Hyundai', $kasablanka->provider_name);
+        $this->assertSame('Hyundai', $kasablanka->nama_badan_usaha);
         // Dua grup gun (grup AC 22 kW, grup DC 47 kW).
         $this->assertSame(2, $kasablanka->total_charger);
         $this->assertSame(4, $kasablanka->total_konektor);
@@ -244,7 +244,7 @@ class MyhyundaiGenericIngestTest extends TestCase
 
         $this->assertSame(1, Provider::query()->count());
         $this->assertSame(1, ChargingStation::where('source', 'myhyundai_id')
-            ->where('provider_name', 'My Hyundai EV')
+            ->where('provider_name', 'Hyundai')
             ->count());
     }
 

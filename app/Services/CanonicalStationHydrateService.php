@@ -134,7 +134,7 @@ class CanonicalStationHydrateService
         self::SOURCE_PARKING_PLUS => 'Parking+',
         self::SOURCE_CAZGO => 'Cazgo',
         self::SOURCE_RHECHARGE => 'RheCharge',
-        self::SOURCE_MYHYUNDAI_ID => 'My Hyundai EV',
+        self::SOURCE_MYHYUNDAI_ID => 'Hyundai',
     ];
 
     /** BPS kode_provinsi → nama provinsi (title case, konsisten dgn data historis). */
