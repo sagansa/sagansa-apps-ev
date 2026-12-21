@@ -218,6 +218,53 @@ class PlnSpluHydrateCanonicalTest extends TestCase
         $this->assertSame('22 kW', $ac->watt);
     }
 
+    public function test_konektor_dc_stasiun_mixed_tidak_mewarisi_daya_ac_lokasi(): void
+    {
+        // Kasus SPKLU Mahkamah Konstitusi (2026-12-21): stasiun mixed AC+DC
+        // dengan daya lokasi ≤22 kW (hampir pasti milik sisi AC — Charge.IN
+        // tidak memberi daya per konektor, unit DC besar tak terwakili).
+        // CCS2/CHAdeMO tidak boleh mewarisi daya AC lokasi → terlabel
+        // "Medium (22 kW)". Tier jatuh ke kelas konservatif nama konektor:
+        // DC → lantai 'Fast Charging' (25–50 kW DC), AC TYPE 2 tetap
+        // mewarisi 22 kW.
+        $this->buatTitikTanpaDayaKonektor('91012', 22, [
+            ['nama' => 'AC TYPE 2', 'daya_kw' => null, 'jumlah' => 2, 'status' => 'charging'],
+            ['nama' => 'CCS2', 'daya_kw' => null, 'jumlah' => 2, 'status' => 'available'],
+        ]);
+
+        app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
+
+        $st = ChargingStation::where('source', 'pln_splu')->where('source_station_id', '91012')->first();
+        $ac = $st->chargers()->where('nama', 'AC TYPE 2')->first();
+        $dc = $st->chargers()->where('nama', 'CCS2')->first();
+        $this->assertNotNull($ac);
+        $this->assertNotNull($dc);
+        $this->assertSame('Medium Charging', $ac->type_charge);
+        $this->assertSame('22 kW', $ac->watt);
+        $this->assertSame('Fast Charging', $dc->type_charge);
+        $this->assertSame('25–50 kW DC', $dc->watt);
+        // Primary station = tier tertinggi lintas baris (konvensi existing).
+        $this->assertSame('Fast Charging', $st->type_charge);
+    }
+
+    public function test_konektor_dc_stasiun_dc_only_tetap_mewarisi_daya_lokasi(): void
+    {
+        // Stasiun DC-only: DAYA_SPKLU merujuk satu-satunya tipe konektor —
+        // warisan tetap sah (20 baris existing ter-label Medium 22 kW dgn
+        // dasar ini; PLN sendiri mendaftarkan SPKLU DC 22 kW).
+        $this->buatTitikTanpaDayaKonektor('91013', 22, [
+            ['nama' => 'CCS2', 'daya_kw' => null, 'jumlah' => 2, 'status' => 'available'],
+        ]);
+
+        app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
+
+        $st = ChargingStation::where('source', 'pln_splu')->where('source_station_id', '91013')->first();
+        $dc = $st->chargers()->first();
+        $this->assertNotNull($dc);
+        $this->assertSame('Medium Charging', $dc->type_charge);
+        $this->assertSame('22 kW', $dc->watt);
+    }
+
     public function test_provider_tidak_duplikat_antar_titik(): void
     {
         // Approval-gated (Task B): hydration TIDAK membuat Provider — dua

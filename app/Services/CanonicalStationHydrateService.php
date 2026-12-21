@@ -2684,6 +2684,16 @@ class CanonicalStationHydrateService
     {
         $groups = [];
 
+        // Komposisi snapshot: ada konektor AC saja? Dipakai guard simetris
+        // warisan daya di bawah (stasiun mixed AC+DC).
+        $adaKonektorAc = false;
+        foreach ((array) $konektor as $kon) {
+            if (is_array($kon) && $this->isAcOnlyConnectorName(trim((string) ($kon['nama'] ?? '')))) {
+                $adaKonektorAc = true;
+                break;
+            }
+        }
+
         foreach ((array) $konektor as $kon) {
             if (! is_array($kon)) {
                 continue;
@@ -2695,11 +2705,20 @@ class CanonicalStationHydrateService
             // Fallback daya level lokasi (pln_splu: API hanya memberi
             // DAYA_SPKLU per lokasi, bukan per konektor) — konektor tanpa
             // daya mewarisi daya lokasi agar type_charge & watt tetap terisi.
-            // Pengecualian fisik: konektor AC saja (mis. AC TYPE 2) TIDAK boleh
-            // mewarisi daya DC tinggi >22 kW (kasus Starvo SCBD: AC Type 2
-            // ikut terlabel "Ultra Fast 120 kW" dari daya CCS2 di lokasi sama).
+            // Guard fisik dua arah (angka daya hanya mewarisi konektor yang
+            // arusnya cocok dgn maknanya):
+            //  1. AC saja tidak mewarisi daya DC tinggi >22 kW (kasus Starvo
+            //     SCBD: AC Type 2 ikut terlabel "Ultra Fast 120 kW" dari daya
+            //     CCS2 di lokasi sama).
+            //  2. Konektor DC tidak mewarisi daya AC lokasi ≤22 kW di stasiun
+            //     mixed (kasus Mahkamah Konstitusi 2026-12-21: CCS2 ikut
+            //     terlabel "Medium 22 kW" dari daya sisi AC; unit DC besar
+            //     tidak terwakili di API). Stasiun DC-only tetap mewarisi —
+            //     DAYA_SPKLU memang merujuk satu-satunya tipe konektor.
             if ($dayaKw === null && $fallbackDayaKw !== null) {
-                if (! ($fallbackDayaKw > 22 && $this->isAcOnlyConnectorName($nama))) {
+                $blokir = ($fallbackDayaKw > 22 && $this->isAcOnlyConnectorName($nama))
+                    || ($fallbackDayaKw <= 22 && $adaKonektorAc && $this->isDcConnectorName($nama));
+                if (! $blokir) {
                     $dayaKw = $fallbackDayaKw;
                 }
             }
@@ -2745,6 +2764,16 @@ class CanonicalStationHydrateService
 
         return (bool) preg_match('/type\s*2|type2|\bac\b/', $k)
             && ! preg_match('/ccs|chademo|gbt|\bdc\b/', $k);
+    }
+
+    /**
+     * True bila nama konektor jelas DC (CCS/CHAdeMO/GBT/DC) — kebalikan fisik
+     * isAcOnlyConnectorName. Dipakai guard warisan daya: di stasiun mixed,
+     * daya lokasi ≤22 kW (sisi AC) tidak boleh diturunkan ke konektor DC.
+     */
+    private function isDcConnectorName(string $nama): bool
+    {
+        return (bool) preg_match('/ccs|chademo|gbt|\bdc\b/', strtolower($nama));
     }
 
     /**
