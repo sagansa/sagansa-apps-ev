@@ -179,6 +179,45 @@ class PlnSpluHydrateCanonicalTest extends TestCase
         $this->assertSame('50 kW', $st->chargers()->first()->watt);
     }
 
+    public function test_ac_type_2_tidak_mewarisi_daya_dc_lokasi_tinggi(): void
+    {
+        // Kasus Starvo Electronic City SCBD: station punya daya lokasi 120 kW
+        // dengan konektor campuran AC TYPE 2 + CCS2 (tanpa daya per plug).
+        // AC TYPE 2 tidak boleh ikut terlabel Ultra Fast 120 kW.
+        $this->buatTitikTanpaDayaKonektor('91010', 120, [
+            ['nama' => 'AC TYPE 2', 'daya_kw' => null, 'jumlah' => 1, 'status' => 'available'],
+            ['nama' => 'CCS2', 'daya_kw' => null, 'jumlah' => 2, 'status' => 'available'],
+        ]);
+
+        app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
+
+        $st = ChargingStation::where('source', 'pln_splu')->where('source_station_id', '91010')->first();
+        $this->assertSame('Ultra Fast Charging', $st->type_charge);
+
+        $ac = $st->chargers()->where('nama', 'AC TYPE 2')->first();
+        $dc = $st->chargers()->where('nama', 'CCS2')->first();
+        $this->assertNotNull($ac);
+        $this->assertNotNull($dc);
+        $this->assertSame('Medium Charging', $ac->type_charge);
+        $this->assertSame('≤22 kW AC', $ac->watt);
+        $this->assertSame('Ultra Fast Charging', $dc->type_charge);
+        $this->assertSame('120 kW', $dc->watt);
+    }
+
+    public function test_ac_type_2_tetap_mewarisi_daya_lokasi_ac_22kw(): void
+    {
+        $this->buatTitikTanpaDayaKonektor('91011', 22, [
+            ['nama' => 'AC TYPE 2', 'daya_kw' => null, 'jumlah' => 1, 'status' => 'available'],
+        ]);
+
+        app(\App\Services\CanonicalStationHydrateService::class)->hydrateFromPlnSplu();
+
+        $st = ChargingStation::where('source', 'pln_splu')->where('source_station_id', '91011')->first();
+        $ac = $st->chargers()->first();
+        $this->assertSame('Medium Charging', $ac->type_charge);
+        $this->assertSame('22 kW', $ac->watt);
+    }
+
     public function test_provider_tidak_duplikat_antar_titik(): void
     {
         // Approval-gated (Task B): hydration TIDAK membuat Provider — dua

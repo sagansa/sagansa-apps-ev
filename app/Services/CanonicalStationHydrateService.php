@@ -2694,10 +2694,14 @@ class CanonicalStationHydrateService
 
             // Fallback daya level lokasi (pln_splu: API hanya memberi
             // DAYA_SPKLU per lokasi, bukan per konektor) — konektor tanpa
-            // daya mewarisi daya lokasi agar type_charge & watt tetap terisi
-            // (filter kecepatan mobile mengandalkan type_charge).
-            if ($dayaKw === null) {
-                $dayaKw = $fallbackDayaKw;
+            // daya mewarisi daya lokasi agar type_charge & watt tetap terisi.
+            // Pengecualian fisik: konektor AC saja (mis. AC TYPE 2) TIDAK boleh
+            // mewarisi daya DC tinggi >22 kW (kasus Starvo SCBD: AC Type 2
+            // ikut terlabel "Ultra Fast 120 kW" dari daya CCS2 di lokasi sama).
+            if ($dayaKw === null && $fallbackDayaKw !== null) {
+                if (! ($fallbackDayaKw > 22 && $this->isAcOnlyConnectorName($nama))) {
+                    $dayaKw = $fallbackDayaKw;
+                }
             }
             $key = strtolower($nama).'|'.($dayaKw === null ? '' : number_format($dayaKw, 2, '.', ''));
 
@@ -2728,6 +2732,19 @@ class CanonicalStationHydrateService
                     ?? $this->kelasDariNamaKonektor($group['nama']),
             ]);
         }, array_values($groups));
+    }
+
+    /**
+     * True bila nama konektor jelas hanya AC (Type 2 / AC) tanpa penanda DC
+     * (CCS/CHAdeMO/GBT/DC). Dipakai agar AC Type 2 tidak mewarisi daya DC
+     * level lokasi (mis. 120 kW) ketika snapshot tidak merinci daya per plug.
+     */
+    private function isAcOnlyConnectorName(string $nama): bool
+    {
+        $k = strtolower($nama);
+
+        return (bool) preg_match('/type\s*2|type2|\bac\b/', $k)
+            && ! preg_match('/ccs|chademo|gbt|\bdc\b/', $k);
     }
 
     /**
