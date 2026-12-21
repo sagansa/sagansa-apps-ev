@@ -110,8 +110,11 @@ class CanonicalStationHydrateService
     /** RheCharge — snapshot per unit charger (serialNumber OCPP; AC 22 kW / DC 40 kW). */
     public const SOURCE_RHECHARGE = 'rhecharge';
 
+    /** myHyundai Indonesia — snapshot titik EV (chargepoint per-gun + dealer tanpa gun di-staging saja). */
+    public const SOURCE_MYHYUNDAI_ID = 'myhyundai_id';
+
     /** Sumber adaptor fetch yang di-serving (lihat SpkluServing::applyComposition). */
-    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_ARISTA, self::SOURCE_INVI, self::SOURCE_BUZZ_ID, self::SOURCE_HVT, self::SOURCE_DAYAGREEN, self::SOURCE_CHARGE_PLUS, self::SOURCE_ASTRA_OTOPOWER, self::SOURCE_STROOM, self::SOURCE_STARVO, self::SOURCE_MYPERTAMINA, self::SOURCE_MYWULING, self::SOURCE_PARKING_PLUS, self::SOURCE_CAZGO, self::SOURCE_RHECHARGE];
+    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_ARISTA, self::SOURCE_INVI, self::SOURCE_BUZZ_ID, self::SOURCE_HVT, self::SOURCE_DAYAGREEN, self::SOURCE_CHARGE_PLUS, self::SOURCE_ASTRA_OTOPOWER, self::SOURCE_STROOM, self::SOURCE_STARVO, self::SOURCE_MYPERTAMINA, self::SOURCE_MYWULING, self::SOURCE_PARKING_PLUS, self::SOURCE_CAZGO, self::SOURCE_RHECHARGE, self::SOURCE_MYHYUNDAI_ID];
 
     /**
      * Operator default jalur generik per source bila operator staging kosong.
@@ -131,6 +134,7 @@ class CanonicalStationHydrateService
         self::SOURCE_PARKING_PLUS => 'Parking+',
         self::SOURCE_CAZGO => 'Cazgo',
         self::SOURCE_RHECHARGE => 'RheCharge',
+        self::SOURCE_MYHYUNDAI_ID => 'My Hyundai EV',
     ];
 
     /** BPS kode_provinsi → nama provinsi (title case, konsisten dgn data historis). */
