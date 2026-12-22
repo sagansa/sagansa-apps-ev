@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api;
 
+use App\Models\ChargingStation;
 use App\Models\Provider;
 use App\Models\ProviderPoint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -191,4 +192,65 @@ class ToyotaAstraGenericIngestTest extends TestCase
         );
     }
 
+    public function test_hydrate_katalog_tanpa_konektor_masuk_kanonik(): void
+    {
+        $response = $this->postJson('/api/v1/internal/spklu/toyota_astra-import', self::SNAPSHOT, [
+            'Authorization' => 'Bearer rahasia-ingest',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('hydrate.processed', 3)
+            ->assertJsonPath('hydrate.created', 3)
+            ->assertJsonPath('hydrate.skipped', 0);
+
+        $this->assertSame(3, ChargingStation::where('source', 'toyota_astra')->count());
+        // Provider lahir auto-create lewat alias seed dengan nama resmi.
+        $this->assertSame(
+            1,
+            Provider::query()->where('name', 'Toyota Charging Stations')->count()
+        );
+
+        $ultra = ChargingStation::query()
+            ->where('source', 'toyota_astra')
+            ->where('source_station_id', '96')
+            ->firstOrFail();
+        $this->assertSame('Ultra Fast Charging', $ultra->type_charge);
+        $this->assertSame('>50 kW DC', $ultra->watt);
+        $this->assertSame('Toyota Charging Stations', $ultra->provider_name);
+
+        $fast = ChargingStation::query()
+            ->where('source', 'toyota_astra')
+            ->where('source_station_id', '117')
+            ->firstOrFail();
+        $this->assertNull($fast->type_charge); // "Charging Station" tidak dipetakan
+        $this->assertNull($fast->watt);
+
+        $all = ChargingStation::query()
+            ->where('source', 'toyota_astra')
+            ->where('source_station_id', '70')
+            ->firstOrFail();
+        $this->assertNull($all->type_charge); // 'all' juga tidak dipetakan
+
+        // Ketiga titik: katalog — tanpa konektor, tanpa charger box anak,
+        // availability unknown (bukan offline).
+        foreach ([$ultra, $fast, $all] as $st) {
+            $this->assertSame(0, $st->total_konektor);
+            $this->assertSame(0, $st->total_charger);
+            $this->assertSame(0, $st->chargers()->count());
+            $this->assertSame('unknown', $st->availability_level);
+        }
+    }
+
+    public function test_serving_menyertakan_toyota_astra(): void
+    {
+        app(\App\Services\ProviderSnapshotSyncService::class, ['source' => 'toyota_astra'])
+            ->sync(self::SNAPSHOT);
+
+        $this->assertContains(
+            'toyota_astra',
+            \App\Services\CanonicalStationHydrateService::SOURCES_FETCH
+        );
+        $sources = \App\Support\SpkluServing::baseQuery()->get()->pluck('source')->unique()->values()->all();
+        $this->assertContains('toyota_astra', $sources);
+    }
 }

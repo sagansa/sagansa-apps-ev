@@ -113,8 +113,13 @@ class CanonicalStationHydrateService
     /** myHyundai Indonesia — snapshot titik EV (chargepoint per-gun + dealer tanpa gun di-staging saja). */
     public const SOURCE_MYHYUNDAI_ID = 'myhyundai_id';
 
+    /** Toyota Astra — konsumen ke-13 jalur generik (standar HVT 2026-12-22);
+     *  katalog situs kampanye tanpa konektor/daya — di-hydrate via exception
+     *  spklu.provider_source_catalog_sources, type_charge dari label situs. */
+    public const SOURCE_TOYOTA_ASTRA = 'toyota_astra';
+
     /** Sumber adaptor fetch yang di-serving (lihat SpkluServing::applyComposition). */
-    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_ARISTA, self::SOURCE_INVI, self::SOURCE_BUZZ_ID, self::SOURCE_HVT, self::SOURCE_DAYAGREEN, self::SOURCE_CHARGE_PLUS, self::SOURCE_ASTRA_OTOPOWER, self::SOURCE_STROOM, self::SOURCE_STARVO, self::SOURCE_MYPERTAMINA, self::SOURCE_MYWULING, self::SOURCE_PARKING_PLUS, self::SOURCE_CAZGO, self::SOURCE_RHECHARGE, self::SOURCE_MYHYUNDAI_ID];
+    public const SOURCES_FETCH = [self::SOURCE_VOLTRON, self::SOURCE_TERRA_CHARGE, self::SOURCE_ECHARGE_INTL, self::SOURCE_IGREEN, self::SOURCE_ARISTA, self::SOURCE_INVI, self::SOURCE_BUZZ_ID, self::SOURCE_HVT, self::SOURCE_DAYAGREEN, self::SOURCE_CHARGE_PLUS, self::SOURCE_ASTRA_OTOPOWER, self::SOURCE_STROOM, self::SOURCE_STARVO, self::SOURCE_MYPERTAMINA, self::SOURCE_MYWULING, self::SOURCE_PARKING_PLUS, self::SOURCE_CAZGO, self::SOURCE_RHECHARGE, self::SOURCE_MYHYUNDAI_ID, self::SOURCE_TOYOTA_ASTRA];
 
     /**
      * Operator default jalur generik per source bila operator staging kosong.
@@ -135,6 +140,7 @@ class CanonicalStationHydrateService
         self::SOURCE_CAZGO => 'Cazgo',
         self::SOURCE_RHECHARGE => 'RheCharge',
         self::SOURCE_MYHYUNDAI_ID => 'Hyundai',
+        self::SOURCE_TOYOTA_ASTRA => 'Toyota Charging Stations',
     ];
 
     /** BPS kode_provinsi → nama provinsi (title case, konsisten dgn data historis). */
@@ -2374,13 +2380,23 @@ class CanonicalStationHydrateService
 
         $rows = $this->chargerGroups($point->konektor);
         $totalKonektor = (int) array_sum(array_map(fn ($row) => $row['jumlah_konektor'], $rows));
-        if ($totalKonektor === 0) {
+        // Source katalog tanpa konektor (spklu.provider_source_catalog_sources;
+        // konsumen pertama toyota_astra, keputusan 2026-12-22) tetap di-hydrate:
+        // total_konektor 0, tanpa charger box anak (rows kosong), type_charge
+        // dari label situs, availability 'unknown'. Source lain: perilaku
+        // eksisting (null = staging saja, pola myhyundai dealer).
+        $isKatalog = $totalKonektor === 0
+            && in_array($source, (array) config('spklu.provider_source_catalog_sources', []), true);
+        if ($totalKonektor === 0 && ! $isKatalog) {
             return null;
         }
 
         $primaryType = $this->resolvePrimaryTypeCharge(
             array_map(fn ($row) => $row['type_charge'], $rows)
         );
+        if ($isKatalog) {
+            $primaryType ??= $this->deriveCatalogTypeCharge($point);
+        }
 
         $counts = $this->availabilityCounts($point->konektor);
 
@@ -2412,9 +2428,14 @@ class CanonicalStationHydrateService
             'provider_name' => $providerName,
             'harga_pengisian' => null, // pengayaan tarif = proyek fetch adapter terpisah
             'harga_layanan' => null,
-            'availability_level' => $this->computeAvailabilityLevel(
-                $counts['available'], 0, $counts['charging'], $totalKonektor
-            ),
+            // Katalog tanpa konektor: 'unknown' eksplisit —
+            // computeAvailabilityLevel(0,0,0,0) mengembalikan 'offline' yang
+            // salah makna untuk katalog (pola OCM: tanpa status real-time).
+            'availability_level' => $isKatalog
+                ? 'unknown'
+                : $this->computeAvailabilityLevel(
+                    $counts['available'], 0, $counts['charging'], $totalKonektor
+                ),
             'available_count' => $counts['available'],
             'charging_count' => $counts['charging'],
             'finishing_count' => 0,
@@ -2422,6 +2443,21 @@ class CanonicalStationHydrateService
             'country_code' => 'ID',
             'raw_payload' => $point->raw_payload ?? ['external_id' => $point->external_id],
         ];
+    }
+
+    /**
+     * Type_charge titik katalog situs kampanye (source di whitelist
+     * spklu.provider_source_catalog_sources; konsumen pertama toyota_astra).
+     * Hanya label milik situs yang jelas dipetakan — "Ultra Fast Charging
+     * Stations" → "Ultra Fast Charging". Label "Charging Station" (fast/all)
+     * tidak dipetakan ke tier mana pun secara jujur (null): sumber tidak
+     * menyediakan daya, men-tebak tier = mengarang data.
+     */
+    private function deriveCatalogTypeCharge(ProviderPoint $point): ?string
+    {
+        $tipe = mb_strtolower(trim((string) ($point->raw_payload['toyota']['type'] ?? '')));
+
+        return $tipe === 'ultra_fast' ? 'Ultra Fast Charging' : null;
     }
 
     /**
