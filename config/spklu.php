@@ -55,11 +55,11 @@ return [
     // WAJIB: source baru di sini juga harus punya entri operator default di
     // PROVIDER_SNAPSHOT_DEFAULT_OPERATOR (CanonicalStationHydrateService) —
     // bila tidak, operator kosong auto-create Provider bernama slug source.
-    'provider_sources_generic' => ['hvt', 'dayagreen', 'charge_plus', 'astra_otopower', 'stroom', 'starvo', 'mypertamina', 'mywuling', 'parking_plus', 'cazgo', 'rhecharge', 'myhyundai_id'],
+    'provider_sources_generic' => ['hvt', 'dayagreen', 'charge_plus', 'astra_otopower', 'stroom', 'starvo', 'mypertamina', 'mywuling', 'parking_plus', 'cazgo', 'rhecharge', 'myhyundai_id', 'toyota_astra'],
 
     // Sanity gate import jalur generik per-source (pola *_gate_ratio di
     // atas; source tak terdaftar memakai default 0.8 di service).
-    'provider_gate_ratios' => ['hvt' => 0.8, 'dayagreen' => 0.8, 'charge_plus' => 0.8, 'astra_otopower' => 0.8, 'stroom' => 0.8, 'starvo' => 0.8, 'mypertamina' => 0.8, 'mywuling' => 0.8, 'parking_plus' => 0.8, 'cazgo' => 0.8, 'rhecharge' => 0.8, 'myhyundai_id' => 0.8],
+    'provider_gate_ratios' => ['hvt' => 0.8, 'dayagreen' => 0.8, 'charge_plus' => 0.8, 'astra_otopower' => 0.8, 'stroom' => 0.8, 'starvo' => 0.8, 'mypertamina' => 0.8, 'mywuling' => 0.8, 'parking_plus' => 0.8, 'cazgo' => 0.8, 'rhecharge' => 0.8, 'myhyundai_id' => 0.8, 'toyota_astra' => 0.8],
 
     // ID kategori Dealer dari /queryChargingStationSort My WULING+.
     // Kategori ini diverifikasi lagi di backend pada batas ingest.
@@ -72,6 +72,16 @@ return [
     // snapshot provider masing-masing) — hanya brand PERTAMINA yang lolos.
     // Ejaan nilai lowercase-trim (dicocokkan dengan operator ternormalisasi).
     'provider_source_operator_filters' => ['mypertamina' => ['pertamina']],
+
+    // Source katalog tanpa konektor di jalur generik (keputusan 2026-12-22;
+    // konsumen pertama toyota_astra): titik tetap di-hydrate walau konektor
+    // [] — total_konektor 0, tanpa charger box anak, type_charge dari label
+    // situs (CanonicalStationHydrateService::deriveCatalogTypeCharge),
+    // availability 'unknown' (pola OCM). Sumber tidak menyediakan
+    // daya/gun/konektor — jangan fabricate. Source di luar whitelist:
+    // konektor kosong tetap berarti tidak layak hydrate (staging saja,
+    // pola myhyundai dealer).
+    'provider_source_catalog_sources' => ['toyota_astra'],
 
     // ESDM dilayani atau tidak (spec kurasi 2026-12-01: default FALSE —
     // ESDM didrop dari serving sampai proyek pemeriksaan data jangka panjang).
