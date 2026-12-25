@@ -29,3 +29,6 @@ yarn-error.log
 keystore.properties
 *.jks
 *.keystore
+
+# Local isolated worktrees
+.worktrees/
