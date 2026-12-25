@@ -427,15 +427,22 @@
 
 .product-tour-page .product-tour-download__badges {
     display: flex;
-    flex-wrap: wrap;
+    /* Desktop: satu baris — selisih sub-pixel pada track grid bisa membuat
+        flex-wrap memecah dua badge 10.5rem. Mobile mengembalikan wrap. */
+    flex-wrap: nowrap;
     justify-content: flex-end;
     gap: 0.75rem;
-    max-width: 22rem;
+    max-width: 23rem;
 }
 
 .product-tour-page .product-tour-download__badges a {
     display: block;
+    /* Lebar tetap agar kedua badge berukuran identik; SVG App Store dan
+        Google Play punya ukuran intrinsik berbeda (135 vs 180) dengan rasio sama.
+        2 × 10.5rem + gap 0.75rem harus muat di max-width 22rem container. */
+    width: 10.5rem;
     min-width: 0;
+    overflow: hidden;
     border: 1px solid #415872;
     border-radius: 0.6rem;
     transition: border-color 180ms ease, transform 180ms ease;
@@ -448,7 +455,7 @@
 
 .product-tour-page .product-tour-download__badges img {
     display: block;
-    width: min(100%, 10.5rem);
+    width: 100%;
     height: auto;
 }
 
@@ -694,6 +701,7 @@
 
     .product-tour-page .product-tour-download__badges {
         justify-content: flex-start;
+        flex-wrap: wrap;
         width: 100%;
         max-width: none;
     }

@@ -262,38 +262,9 @@
             mobileMenu.classList.toggle('hidden');
         }
 
-        function toggleDesktopDropdown() {
-            const dropdown = document.getElementById('desktop-dropdown');
-            const arrow = document.getElementById('desktop-arrow');
-            dropdown.classList.toggle('hidden');
-            arrow.classList.toggle('rotate-180');
-        }
-
-        function toggleMobileDropdown() {
-            const dropdown = document.getElementById('mobile-dropdown');
-            const arrow = document.getElementById('mobile-arrow');
-            dropdown.classList.toggle('hidden');
-            arrow.classList.toggle('rotate-180');
-        }
-
-        // Update click outside handler
-        document.addEventListener('click', function(event) {
-            const desktopDropdown = document.getElementById('desktop-dropdown');
-            const mobileDropdown = document.getElementById('mobile-dropdown');
-
-            const desktopButton = event.target.closest('.group button');
-            const mobileButton = event.target.closest('.relative button');
-
-            if (!desktopButton && !desktopDropdown.contains(event.target)) {
-                desktopDropdown.classList.add('hidden');
-                document.getElementById('desktop-arrow').classList.remove('rotate-180');
-            }
-
-            if (!mobileButton && !mobileDropdown.contains(event.target)) {
-                mobileDropdown.classList.add('hidden');
-                document.getElementById('mobile-arrow').classList.remove('rotate-180');
-            }
-        });
+        // Dropdown desktop/mobile (desktop-dropdown, mobile-dropdown) sudah tidak
+        // ada di markup — handler click-outside yang merujuknya dihapus agar
+        // tidak melempar TypeError di setiap klik.
     </script>
     <x-app-download-modal />
 </body>
