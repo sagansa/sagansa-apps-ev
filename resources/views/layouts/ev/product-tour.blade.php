@@ -95,7 +95,7 @@
                 <p class="product-tour-eyebrow">Siap melihatnya sendiri?</p>
                 <h2 id="download-title">Lebih siap di setiap perjalanan listrik.</h2>
                 <p>Mulai dengan EV Charge ID dan jadikan data kendaraan bagian dari keputusan harian Anda.</p>
-                <button type="button" class="product-tour-button product-tour-button--primary" onclick="window.openEvAppModal()">Download aplikasi</button>
+                <button type="button" class="product-tour-button product-tour-button--primary" onclick="window.openEvAppModal ? window.openEvAppModal() : window.location.assign('{{ route('app.download') }}')">Download aplikasi</button>
             </div>
             <div class="product-tour-download__badges" data-tour-reveal aria-label="Pilihan unduh aplikasi">
                 <a href="{{ route('app.download') }}" aria-label="Download EV Charge ID dari Google Play">
