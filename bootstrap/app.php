@@ -26,6 +26,14 @@ return Application::configure(basePath: dirname(__DIR__))
             'trip_planner_auth' => \App\Http\Middleware\TripPlannerAuth::class,
             'trip_planner_limit' => \App\Http\Middleware\TripPlannerDailyLimit::class,
         ]);
+
+        // Deteksi bahasa pengunjung (cookie + Accept-Language) untuk homepage
+        // dua bahasa / dan /en — lihat app/Http/Middleware/DetectVisitorLocale.php.
+        $middleware->web(append: [\App\Http\Middleware\DetectVisitorLocale::class]);
+
+        // Cookie `locale` dibaca/ditulis tanpa enkripsi agar bisa dipasang
+        // juga dari luar Laravel (mis. redirect di web server) bila nanti perlu.
+        $middleware->encryptCookies(except: [\App\Http\Middleware\DetectVisitorLocale::COOKIE]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

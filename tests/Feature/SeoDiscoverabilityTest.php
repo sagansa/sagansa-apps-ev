@@ -8,7 +8,7 @@ class SeoDiscoverabilityTest extends TestCase
 {
     public function test_homepage_has_canonical_social_metadata_visible_faq_and_screenshots(): void
     {
-        $response = $this->get('/');
+        $response = $this->get('/', ['Accept-Language' => 'id-ID']);
 
         $response->assertOk()
             ->assertSee('<title>EV Charge ID — Semua Kebutuhan EV dalam Satu Cockpit</title>', false)
@@ -98,7 +98,7 @@ class SeoDiscoverabilityTest extends TestCase
 
     public function test_indonesian_homepage_declares_indonesian_locale_and_hreflang(): void
     {
-        $response = $this->get('/');
+        $response = $this->get('/', ['Accept-Language' => 'id-ID']);
 
         $response->assertOk()
             ->assertSee('<html lang="id">', false)

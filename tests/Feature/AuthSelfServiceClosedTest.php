@@ -67,10 +67,10 @@ class AuthSelfServiceClosedTest extends TestCase
         // Homepage satu-satunya halaman yang dirender dengan layout ini
         // (halaman publik lain dialihkan 302 oleh RedirectPublicPages).
         // Kedua cabang menu harus lolos: @else (tamu) dan @auth (login).
-        $this->get('/')->assertOk();
+        $this->get('/', ['Accept-Language' => 'id-ID'])->assertOk();
 
         $user = \App\Models\User::factory()->create();
-        $this->actingAs($user)->get('/')->assertOk();
+        $this->actingAs($user)->get('/', ['Accept-Language' => 'id-ID'])->assertOk();
     }
 
     public function test_halaman_login_admin_tetap_bisa_diakses(): void

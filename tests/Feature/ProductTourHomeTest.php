@@ -8,7 +8,7 @@ class ProductTourHomeTest extends TestCase
 {
     public function test_homepage_renders_the_product_tour_without_map_markup(): void
     {
-        $response = $this->get('/');
+        $response = $this->get('/', ['Accept-Language' => 'id-ID']);
 
         $response->assertOk();
         $response->assertSee('Semua insight penting, terlihat dalam satu pandangan.');
