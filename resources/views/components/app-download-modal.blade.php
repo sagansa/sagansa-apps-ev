@@ -319,20 +319,19 @@
 </style>
 
 <!-- Modal Overlay -->
-<div id="evAppDownloadModal"
-     data-closable="{{ $setting->is_closable ? 'true' : 'false' }}">
+<div id="evAppDownloadModal">
 
     <!-- Modal Card Box -->
     <div id="evAppModalBox">
 
-        @if($setting->is_closable)
-        <!-- Close Button (Only active if is_closable=true) -->
+        <!-- Close Button — modal hanya terbuka lewat aksi eksplisit pengguna,
+             jadi selalu harus bisa ditutup (setelan is_closable tidak lagi
+             boleh membuat pengguna terjebak di dalam modal). -->
         <button type="button"
                 onclick="window.closeEvAppModal()"
                 style="position:absolute; top:16px; right:16px; background:#1e293b; border:none; color:#94a3b8; border-radius:50%; width:32px; height:32px; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:18px;">
             &times;
         </button>
-        @endif
 
         <!-- Single Clean Header -->
         <div style="text-align: center;">
@@ -557,14 +556,6 @@
             </a>
         </div>
 
-        @if(! $setting->is_closable)
-        <div style="text-align:center; margin-top:12px;">
-            <span style="font-size:11px; color:#64748b; letter-spacing:0.02em;">
-                🛡️ Akses peta interaktif & informasi lokasi SPKLU tersedia melalui aplikasi mobile.
-            </span>
-        </div>
-        @endif
-
     </div>
 </div>
 
@@ -574,15 +565,12 @@
             var modal = document.getElementById('evAppDownloadModal');
             if (!modal) return;
 
-            var isClosable = modal.getAttribute('data-closable') === 'true';
-
             window.openEvAppModal = function() {
                 modal.classList.add('ev-modal-visible');
                 document.body.style.overflow = 'hidden';
             };
 
             window.closeEvAppModal = function() {
-                if (!isClosable) return;
                 modal.classList.remove('ev-modal-visible');
                 document.body.style.overflow = '';
             };
@@ -611,22 +599,19 @@
             }
 
             // Modal hanya terbuka lewat aksi eksplisit pengguna (tombol Download
-            // di navbar/CTA). Tidak auto-open saat halaman dimuat agar konten
-            // homepage tetap terbaca penuh.
+            // di navbar/CTA). Tidak auto-open saat halaman dimuat. Tutup selalu
+            // tersedia: tombol ×, klik backdrop, dan Escape.
+            modal.addEventListener('click', function(e) {
+                if (e.target === modal) {
+                    window.closeEvAppModal();
+                }
+            });
 
-            if (isClosable) {
-                modal.addEventListener('click', function(e) {
-                    if (e.target === modal) {
-                        window.closeEvAppModal();
-                    }
-                });
-
-                document.addEventListener('keydown', function(e) {
-                    if (e.key === 'Escape') {
-                        window.closeEvAppModal();
-                    }
-                });
-            }
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    window.closeEvAppModal();
+                }
+            });
         }
 
         if (document.readyState === 'loading') {

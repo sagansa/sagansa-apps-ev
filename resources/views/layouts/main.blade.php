@@ -146,8 +146,9 @@
 
                 <ul class="items-center hidden space-x-4 lg:flex">
                     <li>
-                        <button type="button" 
-                                onclick="window.openEvAppModal ? window.openEvAppModal() : null" 
+                        {{-- Buka section download di homepage, bukan modal — modal
+                            menduplikasi badge yang sudah ada di section tersebut. --}}
+                        <a href="{{ route('home') }}#download"
                                 class="ev-nav-download inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-900 border border-slate-700 hover:border-emerald-400 text-white font-bold text-xs shadow-md shadow-emerald-500/10 hover:shadow-emerald-500/25 transition-all duration-200">
                             <svg viewBox="0 0 512 512" class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg">
                                 <path fill="#00D3FF" d="M32.5 17.5c-4.2 4.4-6.5 11.2-6.5 20.3v436.4c0 9.1 2.3 15.9 6.5 20.3l1.2 1.1 244.7-244.7v-5.8L33.7 16.4l-1.2 1.1z"/>
@@ -156,7 +157,7 @@
                                 <path fill="#FFC400" d="M361.6 190.8L73.6 27c-17.1-9.6-32-8.5-41.1 1.1L278.4 274l83.2-83.2z"/>
                             </svg>
                             <span>Download App</span>
-                        </button>
+                        </a>
                     </li>
                     @auth
                         <li><a href="{{ route('filament.admin.auth.login') }}"
@@ -211,8 +212,9 @@
                     dan hanya me-redirect balik ke homepage. --}}
 
                 <li>
-                    <button type="button" 
-                            onclick="window.openEvAppModal ? window.openEvAppModal() : null" 
+                    {{-- Anchor ke section download homepage, bukan modal — hindari
+                        duplikasi badge yang sudah ditampilkan di section itu. --}}
+                    <a href="{{ route('home') }}#download"
                             class="ev-nav-download flex items-center justify-between w-full px-4 py-2.5 font-bold text-emerald-400 bg-slate-900 hover:bg-slate-800 border-y border-slate-700">
                         <span class="flex items-center gap-2">
                             <svg viewBox="0 0 512 512" class="w-4 h-4" xmlns="http://www.w3.org/2000/svg">
@@ -224,7 +226,7 @@
                             Download Mobile App
                         </span>
                         <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/30">Baru</span>
-                    </button>
+                    </a>
                 </li>
 
                 <!-- Garis pemisah -->
