@@ -66,7 +66,26 @@ class EvController extends Controller
             ])
             ->all();
 
-        return view('layouts.ev.product-tour', compact('productTourFeatures', 'productTourAssets'));
+        $productTourFaqs = [
+            [
+                'question' => 'Apa itu EV Charge ID?',
+                'answer' => 'EV Charge ID adalah aplikasi untuk membantu pemilik kendaraan listrik merencanakan perjalanan, mencatat sesi charging, dan memahami informasi kendaraannya.',
+            ],
+            [
+                'question' => 'Apa yang dapat dilakukan dengan Trip Planner?',
+                'answer' => 'Trip Planner membantu Anda menyiapkan rencana perjalanan dan charging stop sebelum berangkat.',
+            ],
+            [
+                'question' => 'Informasi apa yang dapat dicatat pada sesi charging?',
+                'answer' => 'Anda dapat mencatat informasi sesi seperti energi, durasi, dan biaya agar riwayat charging lebih mudah ditinjau.',
+            ],
+            [
+                'question' => 'Apakah EV Charge ID menampilkan informasi kendaraan?',
+                'answer' => 'Fitur My EV + SOH menampilkan informasi kendaraan dan State of Health baterai dalam cockpit aplikasi.',
+            ],
+        ];
+
+        return view('layouts.ev.product-tour', compact('productTourFeatures', 'productTourAssets', 'productTourFaqs'));
     }
 
     public function plnMap()

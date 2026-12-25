@@ -2,8 +2,27 @@
 
 @section('title', 'EV Charge ID — Semua Kebutuhan EV dalam Satu Cockpit')
 @section('description', 'Kenali fitur EV Charge ID untuk merencanakan perjalanan, mencatat charging, memahami kendaraan, dan membaca insight EV Anda.')
+@section('og_image', asset('images/seo/ev-charge-id-og.jpg'))
 @section('body_class', 'product-tour-page')
 @section('content_classes', 'flex-grow pt-16 md:pt-16')
+
+@section('additional_head')
+    @php
+        $seoUrl = rtrim(config('app.url') ?: url('/'), '/') . '/';
+        $faqEntities = collect($productTourFaqs)->map(fn (array $faq) => [
+            '@type' => 'Question',
+            'name' => $faq['question'],
+            'acceptedAnswer' => ['@type' => 'Answer', 'text' => $faq['answer']],
+        ])->values()->all();
+        $seoGraph = [
+            ['@type' => 'Organization', '@id' => $seoUrl . '#organization', 'name' => 'Sagansa EV', 'url' => $seoUrl, 'logo' => asset('images/logo-files/logo.png')],
+            ['@type' => 'WebSite', '@id' => $seoUrl . '#website', 'url' => $seoUrl, 'name' => 'EV Charge ID', 'publisher' => ['@id' => $seoUrl . '#organization']],
+            ['@type' => 'SoftwareApplication', '@id' => $seoUrl . '#software', 'name' => 'EV Charge ID', 'applicationCategory' => 'TravelApplication', 'operatingSystem' => 'Android, iOS', 'url' => $seoUrl, 'description' => 'Aplikasi untuk membantu merencanakan perjalanan EV, mencatat sesi charging, dan memahami informasi kendaraan.'],
+            ['@type' => 'FAQPage', '@id' => $seoUrl . '#faq', 'mainEntity' => $faqEntities],
+        ];
+    @endphp
+    <script type="application/ld+json">@json(['@context' => 'https://schema.org', '@graph' => $seoGraph], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)</script>
+@endsection
 
 @section('content')
     <main>
@@ -17,6 +36,7 @@
                     <a href="#trip-planner">01 — Trip Planner</a>
                     <a href="#charging-session">02 — Charging Session</a>
                     <a href="#my-ev">03 — My EV + SOH</a>
+                    <a href="#faq">FAQ</a>
                 </div>
             </div>
             <div class="product-tour-atlas" data-tour-reveal aria-label="Bukti tampilan aplikasi EV Charge ID">
@@ -55,6 +75,11 @@
                         <span aria-hidden="true">↗</span>
                     </a>
                 @endforeach
+                <a href="#faq">
+                    <span>FAQ</span>
+                    <strong>Pertanyaan umum</strong>
+                    <span aria-hidden="true">↗</span>
+                </a>
             </div>
         </section>
 
@@ -87,6 +112,19 @@
                 <h2 id="insights-title">Telemetri kendaraan, hadir sebagai insight yang bisa dipahami.</h2>
                 <p>Hubungkan data kendaraan melalui OBD untuk melihat informasi perjalanan dan kondisi kendaraan dalam cockpit EV Charge ID. Data ini membantu Anda memahami kebiasaan berkendara dan merawat kendaraan berdasarkan konteksnya.</p>
                 <a href="#download" class="product-tour-text-link">Bawa insight ini ke perjalanan Anda <span aria-hidden="true">↗</span></a>
+            </div>
+        </section>
+
+        <section id="faq" class="product-tour-overview" aria-labelledby="faq-title">
+            <p class="product-tour-eyebrow">Pertanyaan umum</p>
+            <h2 id="faq-title">Tentang EV Charge ID</h2>
+            <div class="product-tour-overview__links">
+                @foreach ($productTourFaqs as $faq)
+                    <article>
+                        <h3>{{ $faq['question'] }}</h3>
+                        <p>{{ $faq['answer'] }}</p>
+                    </article>
+                @endforeach
             </div>
         </section>
 

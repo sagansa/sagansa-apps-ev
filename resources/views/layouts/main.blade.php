@@ -5,27 +5,39 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+    @php
+        $seoTitle = trim($__env->yieldContent('title', 'EV Charger - Find Electric Vehicle Charging Stations'));
+        $seoDescription = trim($__env->yieldContent('description', 'Discover and locate electric vehicle charging stations across Indonesia. Find nearby EV chargers, compare providers, and plan your electric journey with our comprehensive EV charging map.'));
+        $seoBaseUrl = rtrim(config('app.url') ?: url('/'), '/');
+        $seoCanonical = trim($__env->yieldContent('canonical', $seoBaseUrl . '/' . ltrim(request()->getPathInfo(), '/')));
+        $seoImage = trim($__env->yieldContent('og_image', asset('images/seo/ev-charge-id-og.jpg')));
+        $seoRobots = trim($__env->yieldContent('robots', 'index, follow'));
+    @endphp
     <!-- SEO Meta Tags -->
-    <title>@yield('title', 'EV Charger - Find Electric Vehicle Charging Stations')</title>
-    <meta name="description" content="@yield('description', 'Discover and locate electric vehicle charging stations across Indonesia. Find nearby EV chargers, compare providers, and plan your electric journey with our comprehensive EV charging map.')">
+    <title>{{ $seoTitle }}</title>
+    <meta name="description" content="{{ $seoDescription }}">
     <meta name="keywords" content="EV charger, electric vehicle charging, Indonesia EV charging, EV charging map, electric car charging stations">
     <meta name="author" content="Sagansa EV">
-    <meta name="robots" content="index, follow">
+    <meta name="robots" content="{{ $seoRobots }}">
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website">
-    <meta property="og:title" content="@yield('title', 'EV Charger - Find Electric Vehicle Charging Stations')">
-    <meta property="og:description" content="@yield('description', 'Discover and locate electric vehicle charging stations across Indonesia. Find nearby EV chargers, compare providers, and plan your electric journey with our comprehensive EV charging map.')">
-    <meta property="og:url" content="{{ url()->current() }}">
+    <meta property="og:title" content="{{ $seoTitle }}">
+    <meta property="og:description" content="{{ $seoDescription }}">
+    <meta property="og:url" content="{{ $seoCanonical }}">
+    <meta property="og:image" content="{{ $seoImage }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
     <meta property="og:site_name" content="Sagansa EV">
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="@yield('title', 'EV Charger - Find Electric Vehicle Charging Stations')">
-    <meta name="twitter:description" content="@yield('description', 'Discover and locate electric vehicle charging stations across Indonesia. Find nearby EV chargers, compare providers, and plan your electric journey with our comprehensive EV charging map.')">
+    <meta name="twitter:title" content="{{ $seoTitle }}">
+    <meta name="twitter:description" content="{{ $seoDescription }}">
+    <meta name="twitter:image" content="{{ $seoImage }}">
 
     <!-- Canonical URL -->
-    <link rel="canonical" href="{{ url()->current() }}">
+    <link rel="canonical" href="{{ $seoCanonical }}">
 
     <!-- Favicon -->
     <link rel="icon" href="{{ asset('images/logo-files/favicon-32x32.png') }}" type="image/png">

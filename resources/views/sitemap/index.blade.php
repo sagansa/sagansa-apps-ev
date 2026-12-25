@@ -3,9 +3,9 @@
     @foreach($urls as $url)
         <url>
             <loc>{{ $url['loc'] }}</loc>
-            <lastmod>{{ $url['lastmod'] }}</lastmod>
-            <changefreq>{{ $url['changefreq'] }}</changefreq>
-            <priority>{{ $url['priority'] }}</priority>
+            @isset($url['lastmod'])<lastmod>{{ $url['lastmod'] }}</lastmod>@endisset
+            @isset($url['changefreq'])<changefreq>{{ $url['changefreq'] }}</changefreq>@endisset
+            @isset($url['priority'])<priority>{{ $url['priority'] }}</priority>@endisset
         </url>
     @endforeach
 </urlset>
