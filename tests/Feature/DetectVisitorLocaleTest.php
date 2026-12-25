@@ -83,6 +83,15 @@ class DetectVisitorLocaleTest extends TestCase
         $this->assertNull($this->localeCookie($response));
     }
 
+    public function test_language_switch_route_sets_cookie_and_redirects(): void
+    {
+        $this->get('/lang/en')->assertRedirect(route('home.en'));
+        $this->get('/lang/id')->assertRedirect(route('home'));
+
+        // Locale tidak dikenal ditolak, bukan menanam cookie.
+        $this->get('/lang/fr')->assertNotFound();
+    }
+
     public function test_other_pages_are_never_redirected_by_locale_detection(): void
     {
         $this->get('/sitemap.xml', ['Accept-Language' => 'en-US'])

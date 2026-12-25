@@ -15,6 +15,8 @@ return [
         'how' => 'How it works',
         'insights' => 'Insights',
         'download' => 'Download App',
+        'language' => 'Language',
+        'switch_aria' => 'Switch to Bahasa Indonesia',
     ],
 
     'seo' => [
@@ -138,7 +140,7 @@ return [
             ],
             [
                 'question' => 'How do I check the battery health (SOH) of my electric car?',
-                'answer' => 'State of Health (SOH) describes the battery condition compared to its original capacity. My EV in EV Charge ID shows your vehicle information along with SOH so changes can be monitored over time.',
+                'answer' => 'State of Health (SOH) describes the battery condition compared to its original capacity. EV Charge ID reads this data through OBD2 and shows it in My EV — ideal for checking a used car before buying, verifying a new one, or keeping your own periodic records.',
             ],
             [
                 'question' => 'How do I plan a long trip with an electric car?',

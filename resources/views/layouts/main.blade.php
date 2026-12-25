@@ -159,6 +159,18 @@
 
                 <ul class="items-center hidden space-x-4 lg:flex">
                     <li>
+                        {{-- Pemilih bahasa manual: cookie menanam pilihan, middleware
+                            deteksi menghormatinya pada kunjungan berikutnya. --}}
+                        @php
+                            $switchLocale = app()->isLocale('en') ? 'id' : 'en';
+                        @endphp
+                        <a href="{{ route('lang.switch', $switchLocale) }}"
+                                class="transition duration-300 text-ev-white hover:text-ev-green-400 font-bold text-sm tracking-wide"
+                                aria-label="{{ __('tour.nav.switch_aria') }}">
+                            {{ strtoupper($switchLocale) }}
+                        </a>
+                    </li>
+                    <li>
                         {{-- Buka section download di homepage, bukan modal — modal
                             menduplikasi badge yang sudah ada di section tersebut. --}}
                         <a href="{{ $tourBase }}#download"
@@ -222,6 +234,15 @@
                 {{-- Link halaman marketing lama (providers/products/training/youtube/contact)
                     sengaja tidak ditampilkan: semuanya berada di balik RedirectPublicPages
                     dan hanya me-redirect balik ke homepage. --}}
+
+                {{-- Pemilih bahasa manual (mobile) --}}
+                @php
+                    $switchLocaleMobile = app()->isLocale('en') ? 'id' : 'en';
+                @endphp
+                <li><a href="{{ route('lang.switch', $switchLocaleMobile) }}"
+                        class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700 font-bold"
+                        aria-label="{{ __('tour.nav.switch_aria') }}">{{ __('tour.nav.language') }}: {{ strtoupper($switchLocaleMobile) }}</a>
+                </li>
 
                 <li>
                     {{-- Anchor ke section download homepage, bukan modal — hindari

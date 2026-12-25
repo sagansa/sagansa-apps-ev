@@ -15,6 +15,8 @@ return [
         'how' => 'Cara kerja',
         'insights' => 'Insights',
         'download' => 'Download App',
+        'language' => 'Bahasa',
+        'switch_aria' => 'Ganti ke Bahasa Inggris',
     ],
 
     'seo' => [
@@ -138,7 +140,7 @@ return [
             ],
             [
                 'question' => 'Bagaimana cara mengecek kesehatan baterai mobil listrik (SOH)?',
-                'answer' => 'State of Health (SOH) menggambarkan kondisi baterai dibandingkan kapasitas awalnya. My EV di EV Charge ID menampilkan informasi kendaraan beserta SOH sehingga perubahannya bisa dipantau dari waktu ke waktu.',
+                'answer' => 'State of Health (SOH) menggambarkan kondisi baterai dibandingkan kapasitas awalnya. EV Charge ID membaca data ini melalui OBD2 dan menampilkannya di My EV — sangat cocok untuk mengecek kondisi mobil bekas sebelum membeli, memastikan kondisi mobil baru, atau untuk pencatatan berkala secara mandiri.',
             ],
             [
                 'question' => 'Bagaimana merencanakan perjalanan jauh dengan mobil listrik?',

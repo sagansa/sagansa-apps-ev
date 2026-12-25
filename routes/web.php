@@ -61,6 +61,16 @@ Route::get('/', [EvController::class, 'index'])->name('home');
 // hreflang di layouts.main menghubungkan kedua versi untuk SEO.
 Route::get('/en', [EvController::class, 'indexEn'])->name('home.en');
 
+// Pemilih bahasa manual: menanam cookie ingatan lalu mengarahkan ke homepage
+// bahasa tujuan. Locale divalidasi agar path lain tidak dipakai untuk set cookie.
+Route::get('/lang/{locale}', function (string $locale) {
+    abort_unless(in_array($locale, ['id', 'en'], true), 404);
+
+    $target = $locale === 'en' ? route('home.en') : route('home');
+
+    return redirect()->to($target)->withCookie(cookie(\App\Http\Middleware\DetectVisitorLocale::COOKIE, $locale, 60 * 24 * 365));
+})->name('lang.switch');
+
 // QR pintar download app — konten QR di popup desktop mengarah ke sini agar
 // OS ponsel pemindai dideteksi saat link dibuka (lihat AppDownloadController).
 Route::get('/download', AppDownloadController::class)->name('app.download');
