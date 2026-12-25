@@ -4,4 +4,4 @@ Disallow: /admin/
 Disallow: /api/
 Disallow: /storage/
 
-Sitemap: https://evcharge.id/sitemap.xml
+Sitemap: https://ev.sagansa.id/sitemap.xml
