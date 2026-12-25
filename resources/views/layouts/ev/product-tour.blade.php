@@ -138,19 +138,36 @@
         </section>
 
         <section id="download" class="product-tour-download" aria-labelledby="download-title">
+            @php
+                $downloadSetting = \App\Models\AppDownloadSetting::current();
+                $qrUrl = rtrim(config('app.url'), '/').'/#download';
+            @endphp
             <div class="product-tour-download__copy" data-tour-reveal>
                 <p class="product-tour-eyebrow">Siap melihatnya sendiri?</p>
                 <h2 id="download-title">Lebih siap di setiap perjalanan listrik.</h2>
                 <p>Mulai dengan EV Charge ID dan jadikan data kendaraan bagian dari keputusan harian Anda.</p>
-                <a class="product-tour-button product-tour-button--primary" href="{{ route('app.download') }}">Download aplikasi</a>
             </div>
-            <div class="product-tour-download__badges" data-tour-reveal aria-label="Pilihan unduh aplikasi">
-                <a href="{{ route('app.download') }}" aria-label="Download EV Charge ID dari Google Play">
-                    <img src="{{ asset('svg/Google_Play_Store_badge_EN.svg') }}" alt="Get it on Google Play" loading="lazy" decoding="async">
-                </a>
-                <a href="{{ route('app.download') }}" aria-label="Download EV Charge ID dari App Store">
-                    <img src="{{ asset('svg/Download_on_the_App_Store_Badge.svg') }}" alt="Download on the App Store" loading="lazy" decoding="async">
-                </a>
+            <div class="product-tour-download__side" data-tour-reveal>
+                <div class="product-tour-download__badges" aria-label="Pilihan unduh aplikasi">
+                    {{-- Badge langsung menuju store — tanpa halaman perantara.
+                         Bila URL store belum diisi, fallback ke halaman pintar /download. --}}
+                    <a href="{{ filled($downloadSetting->android_url) ? $downloadSetting->android_url : route('app.download') }}"
+                       target="_blank" rel="noopener noreferrer" aria-label="Download EV Charge ID dari Google Play">
+                        <img src="{{ asset('svg/Google_Play_Store_badge_EN.svg') }}" alt="Get it on Google Play" loading="lazy" decoding="async">
+                    </a>
+                    <a href="{{ filled($downloadSetting->ios_url) ? $downloadSetting->ios_url : route('app.download') }}"
+                       target="_blank" rel="noopener noreferrer" aria-label="Download EV Charge ID dari App Store">
+                        <img src="{{ asset('svg/Download_on_the_App_Store_Badge.svg') }}" alt="Download on the App Store" loading="lazy" decoding="async">
+                    </a>
+                </div>
+                <figure class="product-tour-download__qr">
+                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=4&data={{ urlencode($qrUrl) }}"
+                         alt="QR Code menuju halaman download EV Charge ID" width="180" height="180" loading="lazy" decoding="async">
+                    <figcaption>
+                        <strong>Scan QR Code dari ponsel Anda</strong>
+                        <span>Arahkan kamera ponsel ke kode ini untuk membuka halaman download di ponsel Anda.</span>
+                    </figcaption>
+                </figure>
             </div>
         </section>
     </main>

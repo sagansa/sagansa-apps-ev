@@ -479,6 +479,51 @@
     height: auto;
 }
 
+.product-tour-page .product-tour-download__side {
+    display: grid;
+    gap: 1.5rem;
+    justify-items: end;
+    align-content: center;
+}
+
+.product-tour-page .product-tour-download__qr {
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+    margin: 0;
+    padding: 1rem 1.25rem;
+    border: 1px solid #415872;
+    border-radius: 1rem;
+    background: rgba(30, 41, 59, 0.55);
+}
+
+.product-tour-page .product-tour-download__qr img {
+    display: block;
+    width: 6.5rem;
+    height: auto;
+    padding: 0.4rem;
+    border-radius: 0.5rem;
+    /* QR perlu latar terang agar modul gelapnya mudah dibaca kamera. */
+    background: #ffffff;
+}
+
+.product-tour-page .product-tour-download__qr figcaption {
+    display: grid;
+    gap: 0.35rem;
+    max-width: 15rem;
+}
+
+.product-tour-page .product-tour-download__qr strong {
+    font-size: 0.88rem;
+    line-height: 1.35;
+}
+
+.product-tour-page .product-tour-download__qr span {
+    color: #b9c8d6;
+    font-size: 0.78rem;
+    line-height: 1.5;
+}
+
 .product-tour-page [data-tour-reveal] {
     transition: opacity 650ms ease, transform 650ms ease;
 }
@@ -733,6 +778,23 @@
 
     .product-tour-page .product-tour-download__badges img {
         width: 100%;
+    }
+
+    .product-tour-page .product-tour-download__side {
+        justify-items: start;
+    }
+
+    .product-tour-page .product-tour-download__qr {
+        width: 100%;
+        padding: 0.9rem 1rem;
+    }
+
+    .product-tour-page .product-tour-download__qr img {
+        width: 5.5rem;
+    }
+
+    .product-tour-page .product-tour-download__qr figcaption {
+        max-width: none;
     }
 }
 

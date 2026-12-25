@@ -426,30 +426,8 @@
         </p>
         @endif
 
-        <!-- Desktop QR Code — meng-encode halaman pintar /download (deteksi OS ponsel
-             pemindai: Android → Google Play, iOS → App Store/Segera Hadir), bukan
-             link store mentah, agar satu QR benar untuk semua ponsel. -->
-        @if($setting->qr_code_enabled && $setting->android_url)
-        <div class="ev-qr-box">
-            <div style="background:#ffffff; padding:6px; border-radius:10px; display:flex; flex-shrink:0;">
-                <img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&margin=2&data={{ urlencode(route('app.download')) }}"
-                     alt="QR Code Download Aplikasi"
-                     style="width:48px; height:48px; display:block;">
-            </div>
-            <div>
-                <strong style="font-size:12px; color:#ffffff; display:block;">
-                    ⚡ Scan QR Code dari Ponsel Anda
-                </strong>
-                <p style="margin:2px 0 0 0; font-size:11px; color:#94a3b8; line-height:1.3;">
-                    @if($preRelease)
-                        Scan dari HP Android, lalu aktifkan <strong>Internal App Sharing</strong> dulu (lihat Opsi 1 lewat tombol Google Play) bila aplikasi belum terpasang.
-                    @else
-                        Buka kamera smartphone — link otomatis menyesuaikan ponsel Anda: Android ke Google Play, iOS ke App Store.
-                    @endif
-                </p>
-            </div>
-        </div>
-        @endif
+        {{-- QR code dipindahkan ke section #download di homepage product-tour
+            (docs spesifikasi 2026-12-25) — modal tidak lagi menampilkan QR. --}}
 
         </div><!-- /#evAppStepStores -->
 
