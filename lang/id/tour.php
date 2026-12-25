@@ -115,7 +115,7 @@ return [
         'title' => 'Telemetri kendaraan, hadir sebagai insight yang bisa dipahami.',
         'description' => 'Hubungkan data kendaraan melalui OBD untuk melihat informasi perjalanan dan kondisi kendaraan dalam cockpit EV Charge ID. Data ini membantu Anda memahami kebiasaan berkendara dan merawat kendaraan berdasarkan konteksnya.',
         'cta' => 'Bawa insight ini ke perjalanan Anda',
-        'alt' => 'OBD cockpit EV Charge ID',
+        'alt' => 'Cockpit kendaraan dengan telemetry OBD EV Charge ID',
     ],
 
     'faq' => [

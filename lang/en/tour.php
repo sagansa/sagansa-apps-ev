@@ -115,7 +115,7 @@ return [
         'title' => 'Vehicle telemetry, delivered as insight you can act on.',
         'description' => 'Connect vehicle data through OBD to see trip and condition information in the EV Charge ID cockpit. This data helps you understand your driving habits and care for your vehicle in context.',
         'cta' => 'Bring this insight to your journeys',
-        'alt' => 'OBD cockpit in EV Charge ID',
+        'alt' => 'Vehicle cockpit with OBD telemetry in EV Charge ID',
     ],
 
     'faq' => [

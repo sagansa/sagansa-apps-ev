@@ -93,8 +93,8 @@
         <section id="insights" class="product-tour-support" aria-labelledby="insights-title">
             <div class="product-tour-support__media" data-tour-reveal>
                 <picture>
-                    <source srcset="{{ asset('images/product-tour/obd-cockpit.webp') }}" type="image/webp">
-                    <img src="{{ asset('images/product-tour/obd-cockpit.png') }}" alt="{{ __('tour.support.alt') }}" width="1320" height="2868" loading="lazy" decoding="async">
+                    <source srcset="{{ $productTourAssets['my-ev-cockpit']['webp'] }}" type="image/webp">
+                    <img src="{{ $productTourAssets['my-ev-cockpit']['png'] }}" alt="{{ __('tour.support.alt') }}" width="1320" height="2868" loading="lazy" decoding="async">
                 </picture>
             </div>
             <div class="product-tour-support__copy" data-tour-reveal>
