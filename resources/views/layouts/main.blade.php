@@ -118,28 +118,14 @@
                 </button>
 
                 <ul class="items-center justify-center flex-1 hidden space-x-12 lg:flex">
-                    <li class="relative group">
-                        <button onclick="toggleMapDesktopDropdown()"
-                            class="flex items-center transition duration-300 text-ev-white hover:text-ev-green-400 {{ request()->routeIs(['pln-map', 'map']) ? 'nav-active font-bold text-ev-green-400' : '' }}">
-                            Maps
-                            <svg class="w-4 h-4 ml-1 transition-transform duration-200 transform" id="map-desktop-arrow"
-                                fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                xmlns="http://www.w3.org/2000/svg">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M19 9l-7 7-7-7"></path>
-                            </svg>
-                        </button>
-                        <div id="map-desktop-dropdown"
-                            class="ev-dropdown-panel absolute hidden w-48 py-2 mt-2 rounded-md shadow-xl bg-ev-blue-800">
-                            <a href="{{ route('pln-map') }}"
-                                class="block px-4 py-2 text-sm text-ev-white hover:bg-ev-blue-700 {{ request()->routeIs('pln-map') ? 'font-bold bg-ev-blue-700 text-ev-green-400' : '' }}">
-                                PLN Map
-                            </a>
-                            <a href="{{ route('map') }}"
-                                class="block px-4 py-2 text-sm text-ev-white hover:bg-ev-blue-700 {{ request()->routeIs('map') ? 'font-bold bg-ev-blue-700 text-ev-green-400' : '' }}">
-                                Community Map
-                            </a>
-                        </div>
+                    <li><a href="{{ route('home') }}#features"
+                            class="transition duration-300 text-ev-white hover:text-ev-green-400">Fitur</a>
+                    </li>
+                    <li><a href="{{ route('home') }}#trip-planner"
+                            class="transition duration-300 text-ev-white hover:text-ev-green-400">Cara kerja</a>
+                    </li>
+                    <li><a href="{{ route('home') }}#insights"
+                            class="transition duration-300 text-ev-white hover:text-ev-green-400">Insights</a>
                     </li>
                     {{-- <li class="relative group">
                         <button onclick="toggleDesktopDropdown()"
@@ -216,26 +202,14 @@
         </div>
         <div id="mobile-menu" class="hidden lg:hidden">
             <ul class="py-2 bg-ev-blue-800">
-                <li class="relative">
-                    <button onclick="toggleMapMobileDropdown()"
-                        class="flex items-center justify-between w-full px-4 py-2 text-ev-white hover:bg-ev-blue-700 {{ request()->routeIs(['pln-map', 'map']) ? 'font-bold bg-ev-blue-700 text-ev-green-400' : '' }}">
-                        Maps
-                        <svg class="w-4 h-4 ml-1 transition-transform duration-200 transform" id="map-mobile-arrow"
-                            fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
-                            </path>
-                        </svg>
-                    </button>
-                    <div id="map-mobile-dropdown" class="hidden px-4 bg-ev-blue-900">
-                        <a href="{{ route('pln-map') }}"
-                            class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700 {{ request()->routeIs('pln-map') ? 'font-bold bg-ev-blue-700 text-ev-green-400' : '' }}">
-                            PLN Map
-                        </a>
-                        <a href="{{ route('map') }}"
-                            class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700 {{ request()->routeIs('map') ? 'font-bold bg-ev-blue-700 text-ev-green-400' : '' }}">
-                            Community Map
-                        </a>
-                    </div>
+                <li><a href="{{ route('home') }}#features"
+                        class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700">Fitur</a>
+                </li>
+                <li><a href="{{ route('home') }}#trip-planner"
+                        class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700">Cara kerja</a>
+                </li>
+                <li><a href="{{ route('home') }}#insights"
+                        class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700">Insights</a>
                 </li>
                 {{-- <li class="relative">
                     <button onclick="toggleMobileDropdown()"
@@ -346,26 +320,10 @@
             arrow.classList.toggle('rotate-180');
         }
 
-        function toggleMapDesktopDropdown() {
-            const dropdown = document.getElementById('map-desktop-dropdown');
-            const arrow = document.getElementById('map-desktop-arrow');
-            dropdown.classList.toggle('hidden');
-            arrow.classList.toggle('rotate-180');
-        }
-
-        function toggleMapMobileDropdown() {
-            const dropdown = document.getElementById('map-mobile-dropdown');
-            const arrow = document.getElementById('map-mobile-arrow');
-            dropdown.classList.toggle('hidden');
-            arrow.classList.toggle('rotate-180');
-        }
-
         // Update click outside handler
         document.addEventListener('click', function(event) {
             const desktopDropdown = document.getElementById('desktop-dropdown');
             const mobileDropdown = document.getElementById('mobile-dropdown');
-            const mapDesktopDropdown = document.getElementById('map-desktop-dropdown');
-            const mapMobileDropdown = document.getElementById('map-mobile-dropdown');
 
             const desktopButton = event.target.closest('.group button');
             const mobileButton = event.target.closest('.relative button');
@@ -378,16 +336,6 @@
             if (!mobileButton && !mobileDropdown.contains(event.target)) {
                 mobileDropdown.classList.add('hidden');
                 document.getElementById('mobile-arrow').classList.remove('rotate-180');
-            }
-
-            if (!desktopButton && !mapDesktopDropdown.contains(event.target)) {
-                mapDesktopDropdown.classList.add('hidden');
-                document.getElementById('map-desktop-arrow').classList.remove('rotate-180');
-            }
-
-            if (!mobileButton && !mapMobileDropdown.contains(event.target)) {
-                mapMobileDropdown.classList.add('hidden');
-                document.getElementById('map-mobile-arrow').classList.remove('rotate-180');
             }
         });
     </script>
