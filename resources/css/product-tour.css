@@ -1,0 +1,726 @@
+.product-tour-page {
+    --tour-ink: #102033;
+    --tour-muted: #526579;
+    --tour-ground: #eef4f7;
+    --tour-surface: #ffffff;
+    --tour-blue: #004a99;
+    --tour-teal: #14b8a6;
+    --tour-emerald: #10b981;
+    --tour-cockpit: #0f172a;
+    --tour-border: #d8e2e8;
+    background: var(--tour-ground);
+    color: var(--tour-ink);
+    overflow-x: clip;
+}
+
+.product-tour-page main {
+    width: 100%;
+}
+
+.product-tour-page .product-tour-hero,
+.product-tour-page .product-tour-overview,
+.product-tour-page .product-tour-feature,
+.product-tour-page .product-tour-support,
+.product-tour-page .product-tour-download {
+    width: min(calc(100% - 3rem), 1180px);
+    margin-inline: auto;
+}
+
+.product-tour-page .product-tour-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+    gap: clamp(2.5rem, 6vw, 6rem);
+    align-items: center;
+    min-height: 650px;
+    padding-block: clamp(4.5rem, 9vw, 8rem) clamp(4rem, 8vw, 7rem);
+}
+
+.product-tour-page .product-tour-hero__copy {
+    position: relative;
+    z-index: 2;
+    max-width: 34rem;
+}
+
+.product-tour-page .product-tour-eyebrow {
+    margin: 0 0 1rem;
+    color: var(--tour-blue);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    line-height: 1.4;
+    text-transform: uppercase;
+}
+
+.product-tour-page .product-tour-hero h1,
+.product-tour-page .product-tour-overview h2,
+.product-tour-page .product-tour-feature h2,
+.product-tour-page .product-tour-support h2,
+.product-tour-page .product-tour-download h2 {
+    margin: 0;
+    color: inherit;
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 0.98;
+    overflow-wrap: anywhere;
+}
+
+.product-tour-page .product-tour-hero h1 {
+    max-width: 10ch;
+    font-size: clamp(2.9rem, 6vw, 5.7rem);
+}
+
+.product-tour-page .product-tour-hero__lede {
+    max-width: 31rem;
+    margin: 1.6rem 0 0;
+    color: var(--tour-muted);
+    font-size: clamp(1rem, 1.35vw, 1.16rem);
+    line-height: 1.75;
+}
+
+.product-tour-page .product-tour-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.2rem;
+    margin-top: 2rem;
+    padding: 0.85rem 1.35rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    font-weight: 800;
+    line-height: 1;
+    text-decoration: none;
+    transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.product-tour-page .product-tour-button:hover {
+    transform: translateY(-2px);
+}
+
+.product-tour-page .product-tour-button:focus-visible,
+.product-tour-page .product-tour-proof-list a:focus-visible,
+.product-tour-page .product-tour-overview__links a:focus-visible,
+.product-tour-page .product-tour-text-link:focus-visible,
+.product-tour-page .product-tour-download__badges a:focus-visible {
+    outline: 3px solid var(--tour-emerald);
+    outline-offset: 4px;
+}
+
+.product-tour-page .product-tour-button--primary {
+    background: var(--tour-blue);
+    border-color: var(--tour-blue);
+    color: var(--tour-surface);
+}
+
+.product-tour-page .product-tour-button--primary:hover {
+    background: #003a79;
+    border-color: #003a79;
+}
+
+.product-tour-page .product-tour-proof-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.3rem;
+    margin-top: 3.4rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--tour-border);
+}
+
+.product-tour-page .product-tour-proof-list a {
+    color: var(--tour-muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.5;
+    text-decoration: none;
+    transition: color 180ms ease;
+}
+
+.product-tour-page .product-tour-proof-list a:hover {
+    color: var(--tour-blue);
+}
+
+.product-tour-page .product-tour-atlas {
+    position: relative;
+    min-height: 34rem;
+    isolation: isolate;
+    overflow: hidden;
+    border: 1px solid #cddbe2;
+    border-radius: 2rem;
+    background: #dfe9ee;
+}
+
+.product-tour-page .product-tour-atlas::before,
+.product-tour-page .product-tour-atlas::after {
+    position: absolute;
+    content: "";
+    pointer-events: none;
+}
+
+.product-tour-page .product-tour-atlas::before {
+    inset: 13% 10%;
+    z-index: -1;
+    border: 1px solid rgba(0, 74, 153, 0.14);
+    border-radius: 50%;
+    transform: rotate(-13deg);
+}
+
+.product-tour-page .product-tour-atlas::after {
+    top: 1.5rem;
+    right: 1.5rem;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-top: 1px solid rgba(0, 74, 153, 0.45);
+    border-right: 1px solid rgba(0, 74, 153, 0.45);
+}
+
+.product-tour-page .product-tour-atlas__device {
+    position: absolute;
+    top: 7%;
+    width: 31%;
+    max-width: 15rem;
+    aspect-ratio: 1320 / 2868;
+    margin: 0;
+    padding: 0.38rem;
+    overflow: hidden;
+    border: 1px solid #7a94a3;
+    border-radius: 1.55rem;
+    background: var(--tour-cockpit);
+    color: var(--tour-surface);
+    transform-origin: center bottom;
+}
+
+.product-tour-page .product-tour-atlas__device picture,
+.product-tour-page .product-tour-atlas__device img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.product-tour-page .product-tour-atlas__device img {
+    border-radius: 1.18rem;
+    object-fit: cover;
+}
+
+.product-tour-page .product-tour-atlas__device figcaption {
+    position: absolute;
+    right: 0.72rem;
+    bottom: 0.72rem;
+    left: 0.72rem;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid rgba(216, 226, 232, 0.38);
+    border-radius: 0.55rem;
+    background: rgba(15, 23, 42, 0.92);
+    color: #f4f8fa;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    text-align: center;
+}
+
+.product-tour-page .product-tour-atlas__device--trip {
+    left: 7%;
+    top: 13%;
+    transform: rotate(-8deg);
+}
+
+.product-tour-page .product-tour-atlas__device--session {
+    left: 34.5%;
+    top: 7%;
+    z-index: 2;
+    transform: rotate(1deg);
+}
+
+.product-tour-page .product-tour-atlas__device--cockpit {
+    right: 7%;
+    top: 13%;
+    z-index: 1;
+    transform: rotate(8deg);
+}
+
+.product-tour-page .product-tour-overview {
+    padding-block: clamp(4rem, 9vw, 8rem);
+    border-top: 1px solid var(--tour-border);
+}
+
+.product-tour-page .product-tour-overview h2 {
+    max-width: 15ch;
+    font-size: clamp(2.25rem, 4.5vw, 4.3rem);
+}
+
+.product-tour-page .product-tour-overview__links {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 3.5rem;
+}
+
+.product-tour-page .product-tour-overview__links a {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0.7rem;
+    align-items: center;
+    min-width: 0;
+    padding: 1rem 0;
+    border-top: 1px solid var(--tour-ink);
+    border-bottom: 1px solid var(--tour-border);
+    color: var(--tour-ink);
+    text-decoration: none;
+    transition: border-color 180ms ease, color 180ms ease;
+}
+
+.product-tour-page .product-tour-overview__links a:hover {
+    border-color: var(--tour-teal);
+    color: var(--tour-blue);
+}
+
+.product-tour-page .product-tour-overview__links a > span {
+    color: var(--tour-muted);
+    font-size: 0.72rem;
+    font-weight: 800;
+}
+
+.product-tour-page .product-tour-overview__links strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 0.92rem;
+    line-height: 1.35;
+}
+
+.product-tour-page .product-tour-feature {
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    gap: clamp(2rem, 8vw, 8rem);
+    align-items: center;
+    padding-block: clamp(3.5rem, 8vw, 7rem);
+    border-top: 1px solid var(--tour-border);
+    scroll-margin-top: 5.5rem;
+}
+
+.product-tour-page .product-tour-feature--reverse .product-tour-feature__media {
+    order: 2;
+}
+
+.product-tour-page .product-tour-feature--reverse .product-tour-feature__copy {
+    order: 1;
+}
+
+.product-tour-page .product-tour-feature__media,
+.product-tour-page .product-tour-support__media {
+    width: min(100%, 24rem);
+    justify-self: center;
+    padding: 0.55rem;
+    border: 1px solid #bdcdd5;
+    border-radius: 1.75rem;
+    background: var(--tour-cockpit);
+}
+
+.product-tour-page .product-tour-feature__media picture,
+.product-tour-page .product-tour-feature__media img,
+.product-tour-page .product-tour-support__media picture,
+.product-tour-page .product-tour-support__media img {
+    display: block;
+    width: 100%;
+}
+
+.product-tour-page .product-tour-feature__media img,
+.product-tour-page .product-tour-support__media img {
+    border-radius: 1.3rem;
+}
+
+.product-tour-page .product-tour-feature__copy {
+    max-width: 34rem;
+}
+
+.product-tour-page .product-tour-feature h2,
+.product-tour-page .product-tour-support h2 {
+    font-size: clamp(2.35rem, 4.5vw, 4.6rem);
+}
+
+.product-tour-page .product-tour-feature__copy > p:not(.product-tour-eyebrow),
+.product-tour-page .product-tour-support__copy > p:not(.product-tour-eyebrow),
+.product-tour-page .product-tour-download__copy > p:not(.product-tour-eyebrow) {
+    margin: 1.5rem 0 0;
+    color: var(--tour-muted);
+    font-size: 1.05rem;
+    line-height: 1.8;
+}
+
+.product-tour-page .product-tour-text-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 1.5rem;
+    color: var(--tour-blue);
+    font-size: 0.86rem;
+    font-weight: 800;
+    line-height: 1.5;
+    text-decoration: none;
+    transition: color 180ms ease, gap 180ms ease;
+}
+
+.product-tour-page .product-tour-text-link:hover {
+    gap: 0.7rem;
+    color: var(--tour-teal);
+}
+
+.product-tour-page .product-tour-support {
+    display: grid;
+    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    gap: clamp(2rem, 8vw, 8rem);
+    align-items: center;
+    padding: clamp(2rem, 5vw, 4rem);
+    border: 1px solid #26364f;
+    border-radius: 2rem;
+    background: var(--tour-cockpit);
+    color: var(--tour-surface);
+    scroll-margin-top: 5.5rem;
+}
+
+.product-tour-page .product-tour-support__media {
+    border-color: #415872;
+}
+
+.product-tour-page .product-tour-support .product-tour-eyebrow,
+.product-tour-page .product-tour-download .product-tour-eyebrow {
+    color: #5eead4;
+}
+
+.product-tour-page .product-tour-support__copy > p:not(.product-tour-eyebrow) {
+    color: #b9c8d6;
+}
+
+.product-tour-page .product-tour-support .product-tour-text-link {
+    color: #5eead4;
+}
+
+.product-tour-page .product-tour-support .product-tour-text-link:hover {
+    color: var(--tour-emerald);
+}
+
+.product-tour-page .product-tour-download {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2.5rem;
+    align-items: end;
+    margin-block: clamp(4rem, 9vw, 8rem);
+    padding: clamp(2rem, 5vw, 4rem);
+    border: 1px solid #26364f;
+    border-radius: 2rem;
+    background: var(--tour-cockpit);
+    color: var(--tour-surface);
+    scroll-margin-top: 5.5rem;
+}
+
+.product-tour-page .product-tour-download__copy {
+    max-width: 38rem;
+}
+
+.product-tour-page .product-tour-download h2 {
+    max-width: 12ch;
+    font-size: clamp(2.35rem, 4.5vw, 4.4rem);
+}
+
+.product-tour-page .product-tour-download__copy > p:not(.product-tour-eyebrow) {
+    color: #b9c8d6;
+}
+
+.product-tour-page .product-tour-download__badges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    max-width: 22rem;
+}
+
+.product-tour-page .product-tour-download__badges a {
+    display: block;
+    min-width: 0;
+    border: 1px solid #415872;
+    border-radius: 0.6rem;
+    transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.product-tour-page .product-tour-download__badges a:hover {
+    border-color: var(--tour-teal);
+    transform: translateY(-2px);
+}
+
+.product-tour-page .product-tour-download__badges img {
+    display: block;
+    width: min(100%, 10.5rem);
+    height: auto;
+}
+
+.product-tour-page [data-tour-reveal] {
+    transition: opacity 650ms ease, transform 650ms ease;
+}
+
+.js .product-tour-page [data-tour-reveal] {
+    opacity: 0;
+    transform: translateY(1.25rem);
+}
+
+.js .product-tour-page [data-tour-reveal].is-visible {
+    opacity: 1;
+    transform: none;
+}
+
+@media (max-width: 1023px) {
+    .product-tour-page .product-tour-hero,
+    .product-tour-page .product-tour-feature,
+    .product-tour-page .product-tour-support {
+        gap: 2.5rem;
+    }
+
+    .product-tour-page .product-tour-hero {
+        min-height: 580px;
+        padding-block: 4rem 5rem;
+    }
+
+    .product-tour-page .product-tour-atlas {
+        min-height: 29rem;
+    }
+
+    .product-tour-page .product-tour-atlas__device {
+        width: 32%;
+    }
+
+    .product-tour-page .product-tour-proof-list {
+        gap: 0.6rem 1rem;
+        margin-top: 2.5rem;
+    }
+
+    .product-tour-page .product-tour-overview__links {
+        gap: 0.75rem;
+        margin-top: 2.5rem;
+    }
+
+    .product-tour-page .product-tour-feature,
+    .product-tour-page .product-tour-support {
+        grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    }
+
+    .product-tour-page .product-tour-download {
+        grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.75fr);
+    }
+}
+
+@media (max-width: 767px) {
+    .product-tour-page .product-tour-hero,
+    .product-tour-page .product-tour-overview,
+    .product-tour-page .product-tour-feature,
+    .product-tour-page .product-tour-support,
+    .product-tour-page .product-tour-download {
+        width: min(calc(100% - 2rem), 34rem);
+    }
+
+    .product-tour-page .product-tour-hero {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 2rem;
+        min-height: auto;
+        padding-block: 3.5rem 3.5rem;
+    }
+
+    .product-tour-page .product-tour-hero__copy {
+        order: 1;
+        max-width: none;
+    }
+
+    .product-tour-page .product-tour-hero h1 {
+        max-width: 100%;
+        font-size: clamp(2.65rem, 13vw, 4rem);
+        line-height: 1;
+    }
+
+    .product-tour-page .product-tour-hero__lede {
+        max-width: 100%;
+        margin-top: 1.25rem;
+        font-size: 1rem;
+    }
+
+    .product-tour-page .product-tour-button {
+        width: 100%;
+        margin-top: 1.5rem;
+    }
+
+    .product-tour-page .product-tour-proof-list {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        width: 100%;
+        margin-top: 2rem;
+    }
+
+    .product-tour-page .product-tour-proof-list a {
+        min-width: 0;
+        padding-block: 0.7rem;
+        border-bottom: 1px solid var(--tour-border);
+        overflow-wrap: anywhere;
+    }
+
+    .product-tour-page .product-tour-atlas {
+        order: 2;
+        min-height: 25rem;
+        border-radius: 1.35rem;
+    }
+
+    .product-tour-page .product-tour-atlas::after {
+        top: 1rem;
+        right: 1rem;
+        width: 2.3rem;
+        height: 2.3rem;
+    }
+
+    .product-tour-page .product-tour-atlas__device {
+        width: 31%;
+        max-width: 9.5rem;
+        padding: 0.25rem;
+        border-radius: 1rem;
+    }
+
+    .product-tour-page .product-tour-atlas__device img {
+        border-radius: 0.78rem;
+    }
+
+    .product-tour-page .product-tour-atlas__device figcaption {
+        right: 0.42rem;
+        bottom: 0.42rem;
+        left: 0.42rem;
+        padding: 0.3rem 0.25rem;
+        border-radius: 0.35rem;
+        font-size: 0.53rem;
+    }
+
+    .product-tour-page .product-tour-atlas__device--trip {
+        left: 4%;
+        top: 15%;
+    }
+
+    .product-tour-page .product-tour-atlas__device--session {
+        left: 34.5%;
+        top: 8%;
+    }
+
+    .product-tour-page .product-tour-atlas__device--cockpit {
+        right: 4%;
+        top: 15%;
+    }
+
+    .product-tour-page .product-tour-overview {
+        padding-block: 3.5rem;
+    }
+
+    .product-tour-page .product-tour-overview h2,
+    .product-tour-page .product-tour-feature h2,
+    .product-tour-page .product-tour-support h2,
+    .product-tour-page .product-tour-download h2 {
+        max-width: 100%;
+        font-size: clamp(2.2rem, 10vw, 3.5rem);
+        line-height: 1.02;
+    }
+
+    .product-tour-page .product-tour-overview__links {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        margin-top: 2rem;
+    }
+
+    .product-tour-page .product-tour-overview__links a {
+        padding-block: 0.9rem;
+    }
+
+    .product-tour-page .product-tour-feature,
+    .product-tour-page .product-tour-support,
+    .product-tour-page .product-tour-download {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 2rem;
+    }
+
+    .product-tour-page .product-tour-feature {
+        padding-block: 3.5rem;
+    }
+
+    .product-tour-page .product-tour-feature--reverse .product-tour-feature__media,
+    .product-tour-page .product-tour-feature--reverse .product-tour-feature__copy,
+    .product-tour-page .product-tour-feature__media,
+    .product-tour-page .product-tour-feature__copy {
+        order: initial;
+    }
+
+    .product-tour-page .product-tour-feature__media,
+    .product-tour-page .product-tour-support__media {
+        width: 100%;
+        max-width: 100%;
+        margin-inline: auto;
+        border-radius: 1.35rem;
+    }
+
+    .product-tour-page .product-tour-feature__media img,
+    .product-tour-page .product-tour-support__media img {
+        border-radius: 0.95rem;
+    }
+
+    .product-tour-page .product-tour-feature__copy,
+    .product-tour-page .product-tour-support__copy {
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    .product-tour-page .product-tour-feature__copy > p:not(.product-tour-eyebrow),
+    .product-tour-page .product-tour-support__copy > p:not(.product-tour-eyebrow),
+    .product-tour-page .product-tour-download__copy > p:not(.product-tour-eyebrow) {
+        font-size: 1rem;
+        line-height: 1.7;
+    }
+
+    .product-tour-page .product-tour-support {
+        padding: 1.25rem;
+        border-radius: 1.35rem;
+    }
+
+    .product-tour-page .product-tour-support__media {
+        max-width: 17rem;
+    }
+
+    .product-tour-page .product-tour-download {
+        margin-block: 3.5rem;
+        padding: 1.5rem;
+        border-radius: 1.35rem;
+    }
+
+    .product-tour-page .product-tour-download__badges {
+        justify-content: flex-start;
+        width: 100%;
+        max-width: none;
+    }
+
+    .product-tour-page .product-tour-download__badges a {
+        flex: 1 1 8.5rem;
+        max-width: 10.5rem;
+    }
+
+    .product-tour-page .product-tour-download__badges img {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .product-tour-page *,
+    .product-tour-page *::before,
+    .product-tour-page *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+
+    .js .product-tour-page [data-tour-reveal] {
+        opacity: 1;
+        transform: none;
+    }
+}
