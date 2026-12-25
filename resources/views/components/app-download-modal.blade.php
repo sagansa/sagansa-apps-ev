@@ -610,8 +610,9 @@
                 });
             }
 
-            // Immediately show modal
-            window.openEvAppModal();
+            // Modal hanya terbuka lewat aksi eksplisit pengguna (tombol Download
+            // di navbar/CTA). Tidak auto-open saat halaman dimuat agar konten
+            // homepage tetap terbaca penuh.
 
             if (isClosable) {
                 modal.addEventListener('click', function(e) {
