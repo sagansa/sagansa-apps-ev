@@ -139,51 +139,16 @@
                     <li><a href="{{ route('home') }}#insights"
                             class="transition duration-300 text-ev-white hover:text-ev-green-400">Insights</a>
                     </li>
-                    {{-- <li class="relative group">
-                        <button onclick="toggleDesktopDropdown()"
-                            class="flex items-center transition duration-300 text-ev-white hover:text-ev-green-400 {{ request()->routeIs(['chargers', 'pln-chargers']) ? 'font-bold text-ev-green-400' : '' }}">
-                            Chargers
-                            <svg class="w-4 h-4 ml-1 transition-transform duration-200 transform" id="desktop-arrow"
-                                fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                xmlns="http://www.w3.org/2000/svg">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M19 9l-7 7-7-7"></path>
-                            </svg>
-                        </button>
-                        <div id="desktop-dropdown"
-                            class="absolute hidden w-48 py-2 mt-2 rounded-md shadow-xl bg-ev-blue-800">
-                            <a href="{{ route('chargers') }}"
-                                class="block px-4 py-2 text-sm text-ev-white hover:bg-ev-blue-700 {{ request()->routeIs('chargers') ? 'font-bold bg-ev-blue-700 text-ev-green-400' : '' }}">
-                                Community Chargers
-                            </a>
-                            <a href="{{ route('pln-chargers') }}"
-                                class="block px-4 py-2 text-sm text-ev-white hover:bg-ev-blue-700 {{ request()->routeIs('pln-chargers') ? 'font-bold bg-ev-blue-700 text-ev-green-400' : '' }}">
-                                PLN Chargers
-                            </a>
-                        </div>
-                    </li> --}}
-                    <li><a href="{{ route('providers') }}"
-                            class="transition duration-300 text-ev-white hover:text-ev-green-400 {{ request()->routeIs('providers') ? 'font-bold text-ev-green-400' : '' }}">Providers</a>
-                    </li>
-                    <li><a href="{{ route('products') }}"
-                            class="transition duration-300 text-ev-white hover:text-ev-green-400 {{ request()->routeIs('products') ? 'font-bold text-ev-green-400' : '' }}">Products</a>
-                    </li>
-                    <li><a href="{{ route('training') }}"
-                            class="transition duration-300 text-ev-white hover:text-ev-green-400 {{ request()->routeIs('training') ? 'font-bold text-ev-green-400' : '' }}">Seminar EV</a>
-                    </li>
-                    <li><a href="{{ route('youtube.index') }}"
-                            class="transition duration-300 text-ev-white hover:text-ev-green-400 {{ request()->routeIs('youtube.index') ? 'font-bold text-ev-green-400' : '' }}">Insights & Stories</a>
-                    </li>
-                    <li><a href="{{ route('contact') }}"
-                            class="transition duration-300 text-ev-white hover:text-ev-green-400 {{ request()->routeIs('contact') ? 'font-bold text-ev-green-400' : '' }}">Contact
-                            Us</a></li>
+                    {{-- Link halaman marketing lama (providers/products/training/youtube/contact)
+                        sengaja tidak ditampilkan: semuanya berada di balik RedirectPublicPages
+                        dan hanya me-redirect balik ke homepage. --}}
                 </ul>
 
                 <ul class="items-center hidden space-x-4 lg:flex">
                     <li>
                         <button type="button" 
                                 onclick="window.openEvAppModal ? window.openEvAppModal() : null" 
-                                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-900 border border-slate-700 hover:border-emerald-400 text-white font-bold text-xs shadow-md shadow-emerald-500/10 hover:shadow-emerald-500/25 transition-all duration-200">
+                                class="ev-nav-download inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-900 border border-slate-700 hover:border-emerald-400 text-white font-bold text-xs shadow-md shadow-emerald-500/10 hover:shadow-emerald-500/25 transition-all duration-200">
                             <svg viewBox="0 0 512 512" class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg">
                                 <path fill="#00D3FF" d="M32.5 17.5c-4.2 4.4-6.5 11.2-6.5 20.3v436.4c0 9.1 2.3 15.9 6.5 20.3l1.2 1.1 244.7-244.7v-5.8L33.7 16.4l-1.2 1.1z"/>
                                 <path fill="#00F076" d="M359.8 322.2l-81.4-81.4v-5.8l81.4-81.4 1.8 1 96.5 54.8c27.5 15.6 27.5 41.2 0 56.9l-96.5 54.9-1.8 1z"/>
@@ -203,10 +168,6 @@
                                 <button type="submit"
                                     class="transition duration-300 text-ev-white hover:text-ev-green-400">Logout</button>
                             </form>
-                        </li>
-                    @else
-                        <li><a href="{{ route('filament.admin.auth.login') }}"
-                                class="transition duration-300 text-ev-white hover:text-ev-green-400 {{ request()->routeIs('login') ? 'font-bold text-ev-green-400' : '' }}">Login</a>
                         </li>
                     @endauth
                 </ul>
@@ -245,27 +206,14 @@
                         </a>
                     </div>
                 </li> --}}
-                <li><a href="{{ route('providers') }}"
-                        class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700 {{ request()->routeIs('providers') ? 'font-bold bg-ev-blue-700 text-ev-green-400' : '' }}">Providers</a>
-                </li>
-                <li><a href="{{ route('products') }}"
-                        class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700 {{ request()->routeIs('products') ? 'font-bold bg-ev-blue-700 text-ev-green-400' : '' }}">Products</a>
-                </li>
-                <li><a href="{{ route('training') }}"
-                        class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700 {{ request()->routeIs('training') ? 'font-bold bg-ev-blue-700 text-ev-green-400' : '' }}">Seminar EV</a>
-                </li>
-                <li><a href="{{ route('youtube.index') }}"
-                        class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700 {{ request()->routeIs('youtube.index') ? 'font-bold bg-ev-blue-700 text-ev-green-400' : '' }}">Insights & Stories</a>
-                </li>
-                <li><a href="{{ route('contact') }}"
-                        class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700 {{ request()->routeIs('contact') ? 'font-bold bg-ev-blue-700 text-ev-green-400' : '' }}">Contact
-                        Us</a>
-                </li>
+                {{-- Link halaman marketing lama (providers/products/training/youtube/contact)
+                    sengaja tidak ditampilkan: semuanya berada di balik RedirectPublicPages
+                    dan hanya me-redirect balik ke homepage. --}}
 
                 <li>
                     <button type="button" 
                             onclick="window.openEvAppModal ? window.openEvAppModal() : null" 
-                            class="flex items-center justify-between w-full px-4 py-2.5 font-bold text-emerald-400 bg-slate-900 hover:bg-slate-800 border-y border-slate-700">
+                            class="ev-nav-download flex items-center justify-between w-full px-4 py-2.5 font-bold text-emerald-400 bg-slate-900 hover:bg-slate-800 border-y border-slate-700">
                         <span class="flex items-center gap-2">
                             <svg viewBox="0 0 512 512" class="w-4 h-4" xmlns="http://www.w3.org/2000/svg">
                                 <path fill="#00D3FF" d="M32.5 17.5c-4.2 4.4-6.5 11.2-6.5 20.3v436.4c0 9.1 2.3 15.9 6.5 20.3l1.2 1.1 244.7-244.7v-5.8L33.7 16.4l-1.2 1.1z"/>
@@ -292,10 +240,6 @@
                             <button type="submit"
                                 class="block w-full px-4 py-2 text-left text-ev-white hover:bg-ev-blue-700">Logout</button>
                         </form>
-                    </li>
-                @else
-                    <li><a href="{{ route('filament.admin.auth.login') }}"
-                            class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700 {{ request()->routeIs('login') ? 'font-bold bg-ev-blue-700 text-ev-green-400' : '' }}">Login</a>
                     </li>
                 @endauth
             </ul>

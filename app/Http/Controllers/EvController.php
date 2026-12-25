@@ -24,6 +24,14 @@ class EvController extends Controller
     {
         $productTourFeatures = [
             [
+                'id' => 'spklu-map',
+                'label' => 'Peta SPKLU',
+                'title' => 'Temukan titik SPKLU di sekitar Anda.',
+                'description' => 'Jelajahi peta SPKLU dengan pencarian dan filter, lengkap dengan penanda jumlah titik di tiap area.',
+                'asset' => 'spklu-map',
+                'alt' => 'Peta SPKLU EV Charge ID',
+            ],
+            [
                 'id' => 'trip-planner',
                 'label' => 'Trip Planner',
                 'title' => 'Rencanakan perjalanan sebelum berangkat.',
@@ -54,6 +62,22 @@ class EvController extends Controller
                 'description' => 'Pantau kendaraan, baterai, dan State of Health dalam satu tampilan.',
                 'asset' => 'my-ev-cockpit',
                 'alt' => 'My EV cockpit and State of Health EV Charge ID',
+            ],
+            [
+                'id' => 'providers',
+                'label' => 'Provider',
+                'title' => 'Bandingkan provider dan tarifnya.',
+                'description' => 'Lihat daftar provider SPKLU beserta tarif, biaya admin, dan jumlah lokasinya dalam satu tempat.',
+                'asset' => 'providers',
+                'alt' => 'Daftar provider SPKLU EV Charge ID',
+            ],
+            [
+                'id' => 'ev-market',
+                'label' => 'EV Market',
+                'title' => 'Baca pasar EV Indonesia.',
+                'description' => 'Tab EV Market merangkum pangsa pasar, tren penjualan, dan katalog kendaraan listrik di Indonesia.',
+                'asset' => 'ev-market',
+                'alt' => 'Indonesia EV Radar EV Charge ID',
             ],
         ];
 

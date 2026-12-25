@@ -33,9 +33,9 @@
                 <p class="product-tour-hero__lede">Dari perencanaan rute sampai kesehatan baterai, EV Charge ID membuat data kendaraan terasa berguna saat Anda membutuhkannya.</p>
                 <a class="product-tour-button product-tour-button--primary" href="#download">Download aplikasi</a>
                 <div class="product-tour-proof-list" aria-label="Fitur utama EV Charge ID">
-                    <a href="#trip-planner">01 — Trip Planner</a>
-                    <a href="#charging-session">02 — Charging Session</a>
-                    <a href="#my-ev">03 — My EV + SOH</a>
+                    <a href="#spklu-map">Peta SPKLU</a>
+                    <a href="#trip-planner">Trip Planner</a>
+                    <a href="#my-ev">My EV + SOH</a>
                     <a href="#faq">FAQ</a>
                 </div>
             </div>

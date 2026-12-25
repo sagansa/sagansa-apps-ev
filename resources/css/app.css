@@ -27,6 +27,16 @@ body.map-page nav {
     color: #0f172a !important;
 }
 
+/* Tombol download memakai pill gelap: teksnya harus tetap terang
+    meskipun override warna nav di atas memaksa teks gelap. */
+.ev-site-nav .ev-nav-download {
+    color: #ffffff !important;
+}
+
+.ev-site-nav .ev-nav-download:hover {
+    color: #ffffff !important;
+}
+
 .ev-site-nav a:hover,
 .ev-site-nav button:hover {
     color: #2563eb !important;
