@@ -1,7 +1,7 @@
 @extends('layouts.main')
 
-@section('title', 'EV Charge ID — Semua Kebutuhan EV dalam Satu Cockpit')
-@section('description', 'Kenali fitur EV Charge ID untuk merencanakan perjalanan, mencatat charging, memahami kendaraan, dan membaca insight EV Anda.')
+@section('title', __('tour.meta.title'))
+@section('description', __('tour.meta.description'))
 @section('og_image', asset('images/seo/ev-charge-id-og.jpg'))
 @section('body_class', 'product-tour-page')
 @section('content_classes', 'flex-grow pt-16 md:pt-16')
@@ -17,7 +17,7 @@
         $seoGraph = [
             ['@type' => 'Organization', '@id' => $seoUrl . '#organization', 'name' => 'Sagansa EV', 'url' => $seoUrl, 'logo' => asset('images/logo-files/logo.png')],
             ['@type' => 'WebSite', '@id' => $seoUrl . '#website', 'url' => $seoUrl, 'name' => 'EV Charge ID', 'publisher' => ['@id' => $seoUrl . '#organization']],
-            ['@type' => 'SoftwareApplication', '@id' => $seoUrl . '#software', 'name' => 'EV Charge ID', 'applicationCategory' => 'TravelApplication', 'operatingSystem' => 'Android, iOS', 'url' => $seoUrl, 'description' => 'Aplikasi untuk membantu merencanakan perjalanan EV, mencatat sesi charging, dan memahami informasi kendaraan.'],
+            ['@type' => 'SoftwareApplication', '@id' => $seoUrl . '#software', 'name' => 'EV Charge ID', 'applicationCategory' => 'TravelApplication', 'operatingSystem' => 'Android, iOS', 'url' => $seoUrl, 'description' => __('tour.seo.app_description')],
             ['@type' => 'FAQPage', '@id' => $seoUrl . '#faq', 'mainEntity' => $faqEntities],
         ];
     @endphp
@@ -28,45 +28,32 @@
     <main>
         <section id="hero" class="product-tour-hero" aria-labelledby="hero-title">
             <div class="product-tour-hero__copy" data-tour-reveal>
-                <p class="product-tour-eyebrow">Proof, not promises</p>
-                <h1 id="hero-title">Semua insight penting, terlihat dalam satu pandangan.</h1>
-                <p class="product-tour-hero__lede">Dari perencanaan rute sampai kesehatan baterai, EV Charge ID membuat data kendaraan terasa berguna saat Anda membutuhkannya.</p>
-                <a class="product-tour-button product-tour-button--primary" href="#download">Download aplikasi</a>
-                <div class="product-tour-proof-list" aria-label="Fitur utama EV Charge ID">
-                    <a href="#spklu-map">Peta SPKLU</a>
-                    <a href="#trip-planner">Trip Planner</a>
-                    <a href="#my-ev">My EV + SOH</a>
-                    <a href="#faq">FAQ</a>
+                <p class="product-tour-eyebrow">{{ __('tour.hero.eyebrow') }}</p>
+                <h1 id="hero-title">{{ __('tour.hero.title') }}</h1>
+                <p class="product-tour-hero__lede">{{ __('tour.hero.lede') }}</p>
+                <a class="product-tour-button product-tour-button--primary" href="#download">{{ __('tour.hero.cta') }}</a>
+                <div class="product-tour-proof-list" aria-label="{{ __('tour.hero.proof_aria') }}">
+                    @foreach (__('tour.hero.proof') as $proof)
+                        <a href="#{{ $proof['anchor'] }}">{{ $proof['label'] }}</a>
+                    @endforeach
                 </div>
             </div>
-            <div class="product-tour-atlas" data-tour-reveal aria-label="Bukti tampilan aplikasi EV Charge ID">
-                <figure class="product-tour-atlas__device product-tour-atlas__device--trip">
-                    <picture>
-                        <source srcset="{{ $productTourAssets['trip-planner']['webp'] }}" type="image/webp">
-                        <img src="{{ $productTourAssets['trip-planner']['png'] }}" alt="Trip Planner EV Charge ID" width="1320" height="2868" loading="eager" decoding="async">
-                    </picture>
-                    <figcaption>Trip Planner</figcaption>
-                </figure>
-                <figure class="product-tour-atlas__device product-tour-atlas__device--session">
-                    <picture>
-                        <source srcset="{{ $productTourAssets['charging-session']['webp'] }}" type="image/webp">
-                        <img src="{{ $productTourAssets['charging-session']['png'] }}" alt="Charging Session EV Charge ID" width="1320" height="2868" loading="eager" decoding="async">
-                    </picture>
-                    <figcaption>Charging Session</figcaption>
-                </figure>
-                <figure class="product-tour-atlas__device product-tour-atlas__device--cockpit">
-                    <picture>
-                        <source srcset="{{ $productTourAssets['my-ev-cockpit']['webp'] }}" type="image/webp">
-                        <img src="{{ $productTourAssets['my-ev-cockpit']['png'] }}" alt="My EV cockpit dan State of Health EV Charge ID" width="1320" height="2868" loading="eager" decoding="async">
-                    </picture>
-                    <figcaption>My EV + SOH</figcaption>
-                </figure>
+            <div class="product-tour-atlas" data-tour-reveal aria-label="{{ __('tour.hero.atlas_aria') }}">
+                @foreach (__('tour.hero.atlas') as $device)
+                    <figure class="product-tour-atlas__device product-tour-atlas__device--{{ $loop->iteration === 1 ? 'trip' : ($loop->iteration === 2 ? 'session' : 'cockpit') }}">
+                        <picture>
+                            <source srcset="{{ $productTourAssets[$device['asset']]['webp'] }}" type="image/webp">
+                            <img src="{{ $productTourAssets[$device['asset']]['png'] }}" alt="{{ $device['alt'] }}" width="1320" height="2868" loading="eager" decoding="async">
+                        </picture>
+                        <figcaption>{{ $device['caption'] }}</figcaption>
+                    </figure>
+                @endforeach
             </div>
         </section>
 
         <section id="features" class="product-tour-overview" data-tour-reveal aria-labelledby="features-title">
-            <p class="product-tour-eyebrow">Satu alur kepemilikan EV</p>
-            <h2 id="features-title">Dari rencana perjalanan sampai kesehatan kendaraan.</h2>
+            <p class="product-tour-eyebrow">{{ __('tour.overview.eyebrow') }}</p>
+            <h2 id="features-title">{{ __('tour.overview.title') }}</h2>
             <div class="product-tour-overview__links">
                 @foreach ($productTourFeatures as $feature)
                     <a href="#{{ $feature['id'] }}">
@@ -77,7 +64,7 @@
                 @endforeach
                 <a href="#faq">
                     <span>FAQ</span>
-                    <strong>Pertanyaan umum</strong>
+                    <strong>{{ __('tour.overview.faq_label') }}</strong>
                     <span aria-hidden="true">↗</span>
                 </a>
             </div>
@@ -96,8 +83,8 @@
                     <h2 id="{{ $feature['id'] }}-title">{{ $feature['title'] }}</h2>
                     <p>{{ $feature['description'] }}</p>
                     <div class="product-tour-feature__actions">
-                        <a href="#download" class="product-tour-text-link">Mulai dengan EV Charge ID <span aria-hidden="true">↗</span></a>
-                        <a href="#features" class="product-tour-text-link product-tour-text-link--muted"><span aria-hidden="true">←</span> Daftar fitur</a>
+                        <a href="#download" class="product-tour-text-link">{{ __('tour.cta_feature') }} <span aria-hidden="true">↗</span></a>
+                        <a href="#features" class="product-tour-text-link product-tour-text-link--muted"><span aria-hidden="true">←</span> {{ __('tour.back') }}</a>
                     </div>
                 </div>
             </section>
@@ -107,23 +94,23 @@
             <div class="product-tour-support__media" data-tour-reveal>
                 <picture>
                     <source srcset="{{ asset('images/product-tour/obd-cockpit.webp') }}" type="image/webp">
-                    <img src="{{ asset('images/product-tour/obd-cockpit.png') }}" alt="OBD cockpit EV Charge ID" width="1320" height="2868" loading="lazy" decoding="async">
+                    <img src="{{ asset('images/product-tour/obd-cockpit.png') }}" alt="{{ __('tour.support.alt') }}" width="1320" height="2868" loading="lazy" decoding="async">
                 </picture>
             </div>
             <div class="product-tour-support__copy" data-tour-reveal>
-                <p class="product-tour-eyebrow">OBD + Vehicle Insights</p>
-                <h2 id="insights-title">Telemetri kendaraan, hadir sebagai insight yang bisa dipahami.</h2>
-                <p>Hubungkan data kendaraan melalui OBD untuk melihat informasi perjalanan dan kondisi kendaraan dalam cockpit EV Charge ID. Data ini membantu Anda memahami kebiasaan berkendara dan merawat kendaraan berdasarkan konteksnya.</p>
+                <p class="product-tour-eyebrow">{{ __('tour.support.eyebrow') }}</p>
+                <h2 id="insights-title">{{ __('tour.support.title') }}</h2>
+                <p>{{ __('tour.support.description') }}</p>
                 <div class="product-tour-feature__actions">
-                    <a href="#download" class="product-tour-text-link">Bawa insight ini ke perjalanan Anda <span aria-hidden="true">↗</span></a>
-                    <a href="#features" class="product-tour-text-link product-tour-text-link--muted"><span aria-hidden="true">←</span> Daftar fitur</a>
+                    <a href="#download" class="product-tour-text-link">{{ __('tour.support.cta') }} <span aria-hidden="true">↗</span></a>
+                    <a href="#features" class="product-tour-text-link product-tour-text-link--muted"><span aria-hidden="true">←</span> {{ __('tour.back') }}</a>
                 </div>
             </div>
         </section>
 
         <section id="faq" class="product-tour-faq" aria-labelledby="faq-title">
-            <p class="product-tour-eyebrow">Pertanyaan umum</p>
-            <h2 id="faq-title">Pertanyaan yang sering diajukan pengguna EV.</h2>
+            <p class="product-tour-eyebrow">{{ __('tour.faq.eyebrow') }}</p>
+            <h2 id="faq-title">{{ __('tour.faq.title') }}</h2>
             <div class="product-tour-faq__grid">
                 @foreach ($productTourFaqs as $faq)
                     <article>
@@ -133,7 +120,7 @@
                 @endforeach
             </div>
             <div class="product-tour-faq__back">
-                <a href="#features" class="product-tour-text-link product-tour-text-link--muted"><span aria-hidden="true">←</span> Daftar fitur</a>
+                <a href="#features" class="product-tour-text-link product-tour-text-link--muted"><span aria-hidden="true">←</span> {{ __('tour.back') }}</a>
             </div>
         </section>
 
@@ -143,29 +130,29 @@
                 $qrUrl = rtrim(config('app.url'), '/').'/#download';
             @endphp
             <div class="product-tour-download__copy" data-tour-reveal>
-                <p class="product-tour-eyebrow">Siap melihatnya sendiri?</p>
-                <h2 id="download-title">Lebih siap di setiap perjalanan listrik.</h2>
-                <p>Mulai dengan EV Charge ID dan jadikan data kendaraan bagian dari keputusan harian Anda.</p>
+                <p class="product-tour-eyebrow">{{ __('tour.download.eyebrow') }}</p>
+                <h2 id="download-title">{{ __('tour.download.title') }}</h2>
+                <p>{{ __('tour.download.copy') }}</p>
             </div>
             <div class="product-tour-download__side" data-tour-reveal>
-                <div class="product-tour-download__badges" aria-label="Pilihan unduh aplikasi">
+                <div class="product-tour-download__badges" aria-label="{{ __('tour.download.badges_aria') }}">
                     {{-- Badge langsung menuju store — tanpa halaman perantara.
                          Bila URL store belum diisi, fallback ke halaman pintar /download. --}}
                     <a href="{{ filled($downloadSetting->android_url) ? $downloadSetting->android_url : route('app.download') }}"
-                       target="_blank" rel="noopener noreferrer" aria-label="Download EV Charge ID dari Google Play">
+                       target="_blank" rel="noopener noreferrer" aria-label="{{ __('tour.download.play_aria') }}">
                         <img src="{{ asset('svg/Google_Play_Store_badge_EN.svg') }}" alt="Get it on Google Play" loading="lazy" decoding="async">
                     </a>
                     <a href="{{ filled($downloadSetting->ios_url) ? $downloadSetting->ios_url : route('app.download') }}"
-                       target="_blank" rel="noopener noreferrer" aria-label="Download EV Charge ID dari App Store">
+                       target="_blank" rel="noopener noreferrer" aria-label="{{ __('tour.download.store_aria') }}">
                         <img src="{{ asset('svg/Download_on_the_App_Store_Badge.svg') }}" alt="Download on the App Store" loading="lazy" decoding="async">
                     </a>
                 </div>
                 <figure class="product-tour-download__qr">
                     <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=4&data={{ urlencode($qrUrl) }}"
-                         alt="QR Code menuju halaman download EV Charge ID" width="180" height="180" loading="lazy" decoding="async">
+                         alt="{{ __('tour.download.qr_alt') }}" width="180" height="180" loading="lazy" decoding="async">
                     <figcaption>
-                        <strong>Scan QR Code dari ponsel Anda</strong>
-                        <span>Arahkan kamera ponsel ke kode ini untuk membuka halaman download di ponsel Anda.</span>
+                        <strong>{{ __('tour.download.qr_title') }}</strong>
+                        <span>{{ __('tour.download.qr_desc') }}</span>
                     </figcaption>
                 </figure>
             </div>

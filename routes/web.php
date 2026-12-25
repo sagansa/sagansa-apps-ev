@@ -57,6 +57,10 @@ Route::post('/account-deletion/confirm/{id}/{hash}', [AccountDeletionController:
 
 Route::get('/', [EvController::class, 'index'])->name('home');
 
+// Versi Bahasa Inggris homepage product-tour. Copy diambil dari lang/en/tour.php;
+// hreflang di layouts.main menghubungkan kedua versi untuk SEO.
+Route::get('/en', [EvController::class, 'indexEn'])->name('home.en');
+
 // QR pintar download app — konten QR di popup desktop mengarah ke sini agar
 // OS ponsel pemindai dideteksi saat link dibuka (lihat AppDownloadController).
 Route::get('/download', AppDownloadController::class)->name('app.download');

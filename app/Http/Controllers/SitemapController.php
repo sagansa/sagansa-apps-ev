@@ -9,6 +9,7 @@ class SitemapController extends Controller
         $baseUrl = rtrim(config('app.url') ?: url('/'), '/');
         $urls = [
             ['loc' => $baseUrl . '/'],
+            ['loc' => $baseUrl . '/en'],
         ];
 
         return response()

@@ -39,6 +39,16 @@
     <!-- Canonical URL -->
     <link rel="canonical" href="{{ $seoCanonical }}">
 
+    <!-- Versi bahasa: homepage ID (/) dan EN (/en) saling ditautkan untuk SEO.
+         hreflang hanya bermakna untuk halaman yang benar-benar indexable. -->
+    @if (request()->path() === '/' || request()->path() === 'en')
+        <link rel="alternate" hreflang="id" href="{{ $seoBaseUrl }}/">
+        <link rel="alternate" hreflang="en" href="{{ $seoBaseUrl }}/en">
+        <link rel="alternate" hreflang="x-default" href="{{ $seoBaseUrl }}/">
+    @endif
+    <meta property="og:locale" content="{{ app()->isLocale('en') ? 'en_US' : 'id_ID' }}">
+    <meta property="og:locale:alternate" content="{{ app()->isLocale('en') ? 'id_ID' : 'en_US' }}">
+
     <!-- Favicon -->
     <link rel="icon" href="{{ asset('images/logo-files/favicon-32x32.png') }}" type="image/png">
 
@@ -130,14 +140,17 @@
                 </button>
 
                 <ul class="items-center justify-center flex-1 hidden space-x-12 lg:flex">
-                    <li><a href="{{ route('home') }}#features"
-                            class="transition duration-300 text-ev-white hover:text-ev-green-400">Fitur</a>
+                    @php
+                        $tourBase = app()->isLocale('en') ? route('home.en') : route('home');
+                    @endphp
+                    <li><a href="{{ $tourBase }}#features"
+                            class="transition duration-300 text-ev-white hover:text-ev-green-400">{{ __('tour.nav.features') }}</a>
                     </li>
-                    <li><a href="{{ route('home') }}#trip-planner"
-                            class="transition duration-300 text-ev-white hover:text-ev-green-400">Cara kerja</a>
+                    <li><a href="{{ $tourBase }}#trip-planner"
+                            class="transition duration-300 text-ev-white hover:text-ev-green-400">{{ __('tour.nav.how') }}</a>
                     </li>
-                    <li><a href="{{ route('home') }}#insights"
-                            class="transition duration-300 text-ev-white hover:text-ev-green-400">Insights</a>
+                    <li><a href="{{ $tourBase }}#insights"
+                            class="transition duration-300 text-ev-white hover:text-ev-green-400">{{ __('tour.nav.insights') }}</a>
                     </li>
                     {{-- Link halaman marketing lama (providers/products/training/youtube/contact)
                         sengaja tidak ditampilkan: semuanya berada di balik RedirectPublicPages
@@ -148,7 +161,7 @@
                     <li>
                         {{-- Buka section download di homepage, bukan modal — modal
                             menduplikasi badge yang sudah ada di section tersebut. --}}
-                        <a href="{{ route('home') }}#download"
+                        <a href="{{ $tourBase }}#download"
                                 class="ev-nav-download inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-900 border border-slate-700 hover:border-emerald-400 text-white font-bold text-xs shadow-md shadow-emerald-500/10 hover:shadow-emerald-500/25 transition-all duration-200">
                             <svg viewBox="0 0 512 512" class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg">
                                 <path fill="#00D3FF" d="M32.5 17.5c-4.2 4.4-6.5 11.2-6.5 20.3v436.4c0 9.1 2.3 15.9 6.5 20.3l1.2 1.1 244.7-244.7v-5.8L33.7 16.4l-1.2 1.1z"/>
@@ -159,8 +172,7 @@
                             <span>Download App</span>
                         </a>
                     </li>
-                    @auth
-                        <li><a href="{{ route('filament.admin.auth.login') }}"
+                    @auth                        <li><a href="{{ route('filament.admin.auth.login') }}"
                                 class="transition duration-300 text-ev-white hover:text-ev-green-400 {{ request()->routeIs('filament.admin.auth.login') ? 'font-bold text-ev-green-400' : '' }}">Apps</a>
                         </li>
                         <li>
@@ -176,14 +188,14 @@
         </div>
         <div id="mobile-menu" class="hidden lg:hidden">
             <ul class="py-2 bg-ev-blue-800">
-                <li><a href="{{ route('home') }}#features"
-                        class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700">Fitur</a>
+                <li><a href="{{ $tourBase }}#features"
+                        class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700">{{ __('tour.nav.features') }}</a>
                 </li>
-                <li><a href="{{ route('home') }}#trip-planner"
-                        class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700">Cara kerja</a>
+                <li><a href="{{ $tourBase }}#trip-planner"
+                        class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700">{{ __('tour.nav.how') }}</a>
                 </li>
-                <li><a href="{{ route('home') }}#insights"
-                        class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700">Insights</a>
+                <li><a href="{{ $tourBase }}#insights"
+                        class="block px-4 py-2 text-ev-white hover:bg-ev-blue-700">{{ __('tour.nav.insights') }}</a>
                 </li>
                 {{-- <li class="relative">
                     <button onclick="toggleMobileDropdown()"
@@ -214,7 +226,7 @@
                 <li>
                     {{-- Anchor ke section download homepage, bukan modal — hindari
                         duplikasi badge yang sudah ditampilkan di section itu. --}}
-                    <a href="{{ route('home') }}#download"
+                    <a href="{{ $tourBase }}#download"
                             class="ev-nav-download flex items-center justify-between w-full px-4 py-2.5 font-bold text-emerald-400 bg-slate-900 hover:bg-slate-800 border-y border-slate-700">
                         <span class="flex items-center gap-2">
                             <svg viewBox="0 0 512 512" class="w-4 h-4" xmlns="http://www.w3.org/2000/svg">

@@ -1,0 +1,173 @@
+<?php
+
+// English copy for the product-tour homepage served at /en. Structure must
+// stay aligned with lang/id/tour.php — one Blade template serves both
+// languages via the / and /en routes.
+
+return [
+    'meta' => [
+        'title' => 'EV Charge ID — Everything Your EV Needs in One Cockpit',
+        'description' => 'Explore EV Charge ID features for planning journeys, recording charging sessions, understanding your vehicle, and reading EV insights.',
+    ],
+
+    'nav' => [
+        'features' => 'Features',
+        'how' => 'How it works',
+        'insights' => 'Insights',
+        'download' => 'Download App',
+    ],
+
+    'seo' => [
+        'app_description' => 'An app that helps you plan EV journeys, record charging sessions, and understand your vehicle.',
+    ],
+
+    'hero' => [
+        'eyebrow' => 'Proof, not promises',
+        'title' => 'Every insight that matters, in one view.',
+        'lede' => 'From route planning to battery health, EV Charge ID makes your vehicle data useful when you need it.',
+        'cta' => 'Download the app',
+        'cta_aria' => 'Download the EV Charge ID app',
+        'proof_aria' => 'Key features of EV Charge ID',
+        'atlas_aria' => 'Screenshots proving the EV Charge ID app',
+        'proof' => [
+            ['anchor' => 'spklu-map', 'label' => 'SPKLU Map'],
+            ['anchor' => 'trip-planner', 'label' => 'Trip Planner'],
+            ['anchor' => 'my-ev', 'label' => 'My EV + SOH'],
+            ['anchor' => 'faq', 'label' => 'FAQ'],
+        ],
+        'atlas' => [
+            ['asset' => 'trip-planner', 'caption' => 'Trip Planner', 'alt' => 'Trip Planner in EV Charge ID'],
+            ['asset' => 'charging-session', 'caption' => 'Charging Session', 'alt' => 'Charging Session in EV Charge ID'],
+            ['asset' => 'my-ev-cockpit', 'caption' => 'My EV + SOH', 'alt' => 'My EV cockpit and State of Health in EV Charge ID'],
+        ],
+    ],
+
+    'overview' => [
+        'eyebrow' => 'One EV ownership journey',
+        'title' => 'From trip planning to battery health.',
+        'faq_label' => 'Common questions',
+    ],
+
+    'features' => [
+        [
+            'id' => 'spklu-map',
+            'label' => 'SPKLU Map',
+            'title' => 'Find charging stations around you.',
+            'description' => 'Browse the SPKLU map with search and filters, complete with markers showing how many charging points each area has.',
+            'asset' => 'spklu-map',
+            'alt' => 'SPKLU map in EV Charge ID',
+        ],
+        [
+            'id' => 'trip-planner',
+            'label' => 'Trip Planner',
+            'title' => 'Plan your journey before you leave.',
+            'description' => 'Prepare charging stops and energy needs for your electric road trip.',
+            'asset' => 'trip-planner',
+            'alt' => 'Trip Planner in EV Charge ID',
+        ],
+        [
+            'id' => 'charging-session',
+            'label' => 'Charging Session',
+            'title' => 'Keep a record of every charging session.',
+            'description' => 'Log energy, duration, and cost so your charging experience stays easy to review.',
+            'asset' => 'charging-session',
+            'alt' => 'Charging Session in EV Charge ID',
+        ],
+        [
+            'id' => 'charging-analytics',
+            'label' => 'Charging Analytics',
+            'title' => 'Turn your history into insight.',
+            'description' => 'See cost and efficiency patterns from the charging sessions you have recorded.',
+            'asset' => 'charging-analytics',
+            'alt' => 'Charging analytics in EV Charge ID',
+        ],
+        [
+            'id' => 'my-ev',
+            'label' => 'My EV + SOH',
+            'title' => 'Know your vehicle at a glance.',
+            'description' => 'Monitor your vehicle, battery, and State of Health in a single view.',
+            'asset' => 'my-ev-cockpit',
+            'alt' => 'My EV cockpit and State of Health in EV Charge ID',
+        ],
+        [
+            'id' => 'providers',
+            'label' => 'Providers',
+            'title' => 'Compare providers and tariffs.',
+            'description' => 'Browse SPKLU providers with tariffs, admin fees, and location counts in one place.',
+            'asset' => 'providers',
+            'alt' => 'SPKLU provider list in EV Charge ID',
+        ],
+        [
+            'id' => 'ev-market',
+            'label' => 'EV Market',
+            'title' => "Read Indonesia's EV market.",
+            'description' => "The EV Market tab summarizes market share, sales trends, and Indonesia's electric vehicle catalog.",
+            'asset' => 'ev-market',
+            'alt' => 'Indonesia EV Radar in EV Charge ID',
+        ],
+    ],
+
+    'cta_feature' => 'Start with EV Charge ID',
+    'back' => 'Feature list',
+
+    'support' => [
+        'eyebrow' => 'OBD + Vehicle Insights',
+        'title' => 'Vehicle telemetry, delivered as insight you can act on.',
+        'description' => 'Connect vehicle data through OBD to see trip and condition information in the EV Charge ID cockpit. This data helps you understand your driving habits and care for your vehicle in context.',
+        'cta' => 'Bring this insight to your journeys',
+        'alt' => 'OBD cockpit in EV Charge ID',
+    ],
+
+    'faq' => [
+        'eyebrow' => 'Common questions',
+        'title' => 'Questions EV owners ask most.',
+        // Questions follow real Google search intents of EV drivers; the
+        // FAQPage JSON-LD reuses this same array.
+        'items' => [
+            [
+                'question' => 'Where is the nearest EV charging station in Indonesia?',
+                'answer' => 'EV Charge ID provides an SPKLU map with search and cluster markers that show how many charging points each area has, so you can see your options around your location or route without opening several apps at once.',
+            ],
+            [
+                'question' => 'How much does it cost to charge at an SPKLU?',
+                'answer' => 'Every provider sets its own tariff and admin fees. In the app, the provider list with tariffs is available in one place, so you can compare before you leave.',
+            ],
+            [
+                'question' => 'Is charging an electric car cheaper than petrol?',
+                'answer' => 'It depends on electricity tariffs and your driving pattern. EV Charge ID records every charging session — energy, duration, and cost — so real spending comes from your own history instead of general estimates.',
+            ],
+            [
+                'question' => 'How do I check the battery health (SOH) of my electric car?',
+                'answer' => 'State of Health (SOH) describes the battery condition compared to its original capacity. My EV in EV Charge ID shows your vehicle information along with SOH so changes can be monitored over time.',
+            ],
+            [
+                'question' => 'How do I plan a long trip with an electric car?',
+                'answer' => 'Long EV trips need charging points accounted for along the route. Trip Planner helps you prepare charging stops and energy needs before you depart.',
+            ],
+            [
+                'question' => 'How do I know how efficient my electric car is?',
+                'answer' => 'EV efficiency is usually expressed in km per kWh. From your recorded charging sessions, Charging Analytics shows the cost and usage efficiency patterns of your vehicle.',
+            ],
+            [
+                'question' => "How is Indonesia's electric vehicle market growing?",
+                'answer' => 'The EV Market tab summarizes market share, monthly sales trends, and the Indonesian electric vehicle catalog in one view.',
+            ],
+            [
+                'question' => 'Which app works best as an EV companion in Indonesia?',
+                'answer' => 'EV Charge ID combines an SPKLU map, charging session logging, cost analytics, battery health, and OBD insights in one app — built for electric vehicle owners in Indonesia.',
+            ],
+        ],
+    ],
+
+    'download' => [
+        'eyebrow' => 'See it for yourself?',
+        'title' => 'Ready for every electric journey.',
+        'copy' => 'Start with EV Charge ID and make your vehicle data part of everyday decisions.',
+        'badges_aria' => 'App download options',
+        'play_aria' => 'Download EV Charge ID from Google Play',
+        'store_aria' => 'Download EV Charge ID from the App Store',
+        'qr_title' => 'Scan the QR code with your phone',
+        'qr_desc' => 'Point your phone camera at this code to open the download page on your device.',
+        'qr_alt' => 'QR code linking to the EV Charge ID download page',
+    ],
+];

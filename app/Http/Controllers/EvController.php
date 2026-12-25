@@ -22,64 +22,24 @@ class EvController extends Controller
 {
     public function index(): \Illuminate\Contracts\View\View
     {
-        $productTourFeatures = [
-            [
-                'id' => 'spklu-map',
-                'label' => 'Peta SPKLU',
-                'title' => 'Temukan titik SPKLU di sekitar Anda.',
-                'description' => 'Jelajahi peta SPKLU dengan pencarian dan filter, lengkap dengan penanda jumlah titik di tiap area.',
-                'asset' => 'spklu-map',
-                'alt' => 'Peta SPKLU EV Charge ID',
-            ],
-            [
-                'id' => 'trip-planner',
-                'label' => 'Trip Planner',
-                'title' => 'Rencanakan perjalanan sebelum berangkat.',
-                'description' => 'Siapkan charging stop dan kebutuhan energi untuk perjalanan listrik Anda.',
-                'asset' => 'trip-planner',
-                'alt' => 'Trip Planner EV Charge ID',
-            ],
-            [
-                'id' => 'charging-session',
-                'label' => 'Charging Session',
-                'title' => 'Simpan setiap sesi charging.',
-                'description' => 'Catat energi, durasi, dan biaya agar pengalaman charging mudah dipahami kembali.',
-                'asset' => 'charging-session',
-                'alt' => 'Charging Session EV Charge ID',
-            ],
-            [
-                'id' => 'charging-analytics',
-                'label' => 'Charging Analytics',
-                'title' => 'Ubah riwayat menjadi insight.',
-                'description' => 'Lihat pola biaya dan efisiensi dari sesi charging yang sudah tersimpan.',
-                'asset' => 'charging-analytics',
-                'alt' => 'Charging analytics EV Charge ID',
-            ],
-            [
-                'id' => 'my-ev',
-                'label' => 'My EV + SOH',
-                'title' => 'Kenali kendaraan dari cockpit-nya.',
-                'description' => 'Pantau kendaraan, baterai, dan State of Health dalam satu tampilan.',
-                'asset' => 'my-ev-cockpit',
-                'alt' => 'My EV cockpit and State of Health EV Charge ID',
-            ],
-            [
-                'id' => 'providers',
-                'label' => 'Provider',
-                'title' => 'Bandingkan provider dan tarifnya.',
-                'description' => 'Lihat daftar provider SPKLU beserta tarif, biaya admin, dan jumlah lokasinya dalam satu tempat.',
-                'asset' => 'providers',
-                'alt' => 'Daftar provider SPKLU EV Charge ID',
-            ],
-            [
-                'id' => 'ev-market',
-                'label' => 'EV Market',
-                'title' => 'Baca pasar EV Indonesia.',
-                'description' => 'Tab EV Market merangkum pangsa pasar, tren penjualan, dan katalog kendaraan listrik di Indonesia.',
-                'asset' => 'ev-market',
-                'alt' => 'Indonesia EV Radar EV Charge ID',
-            ],
-        ];
+        return $this->tour('id');
+    }
+
+    public function indexEn(): \Illuminate\Contracts\View\View
+    {
+        return $this->tour('en');
+    }
+
+    /**
+     * Halaman product-tour homepage dalam dua bahasa (/ dan /en). Seluruh copy
+     * diambil dari lang/{id,en}/tour.php; screenshot dan struktur section sama.
+     */
+    private function tour(string $locale): \Illuminate\Contracts\View\View
+    {
+        app()->setLocale($locale);
+
+        $productTourFeatures = __('tour.features');
+        $productTourFaqs = __('tour.faq.items');
 
         $productTourAssets = collect($productTourFeatures)
             ->mapWithKeys(fn (array $feature) => [
@@ -89,45 +49,6 @@ class EvController extends Controller
                 ],
             ])
             ->all();
-
-        // FAQ disusun dari search intent nyata pengguna EV Indonesia di Google
-        // ("SPKLU terdekat", "tarif SPKLU", "SOH baterai", dst.) — setiap jawaban
-        // mengikat pertanyaan itu ke fitur aplikasi yang sesuai. JSON-LD FAQPage
-        // memakai array yang sama sehingga markup dan data selalu sinkron.
-        $productTourFaqs = [
-            [
-                'question' => 'Di mana lokasi SPKLU terdekat?',
-                'answer' => 'EV Charge ID menyediakan peta SPKLU dengan pencarian dan penanda jumlah titik di tiap area, sehingga Anda dapat melihat pilihan titik isi di sekitar lokasi atau rute Anda tanpa membuka beberapa aplikasi sekaligus.',
-            ],
-            [
-                'question' => 'Berapa tarif charging di SPKLU?',
-                'answer' => 'Setiap provider menetapkan tarif dan biaya admin yang berbeda. Di aplikasi, daftar provider beserta tarifnya tersedia dalam satu tempat sehingga perbandingan bisa dilakukan sebelum Anda berangkat.',
-            ],
-            [
-                'question' => 'Apakah charging mobil listrik lebih hemat daripada bensin?',
-                'answer' => 'Jawabannya bergantung pada tarif listrik dan pola berkendara Anda. EV Charge ID mencatat setiap sesi charging — energi, durasi, dan biaya — sehingga pengeluaran riil dapat dilihat dari riwayat Anda sendiri, bukan dari perkiraan umum.',
-            ],
-            [
-                'question' => 'Bagaimana cara mengecek kesehatan baterai mobil listrik (SOH)?',
-                'answer' => 'State of Health (SOH) menggambarkan kondisi baterai dibandingkan kapasitas awalnya. My EV di EV Charge ID menampilkan informasi kendaraan beserta SOH sehingga perubahannya bisa dipantau dari waktu ke waktu.',
-            ],
-            [
-                'question' => 'Bagaimana merencanakan perjalanan jauh dengan mobil listrik?',
-                'answer' => 'Perjalanan jauh dengan EV perlu memperhitungkan titik isi di sepanjang rute. Trip Planner membantu menyiapkan charging stop dan kebutuhan energi sebelum Anda berangkat.',
-            ],
-            [
-                'question' => 'Bagaimana mengetahui efisiensi mobil listrik saya?',
-                'answer' => 'Efisiensi EV umumnya dinyatakan dalam km per kWh. Dari sesi charging yang tercatat, Charging Analytics menampilkan pola biaya dan efisiensi penggunaan kendaraan Anda.',
-            ],
-            [
-                'question' => 'Bagaimana perkembangan pasar mobil listrik di Indonesia?',
-                'answer' => 'Tab EV Market merangkum pangsa pasar, tren penjualan bulanan, dan katalog kendaraan listrik di Indonesia dalam satu tampilan.',
-            ],
-            [
-                'question' => 'Aplikasi apa yang cocok untuk pendamping mobil listrik di Indonesia?',
-                'answer' => 'EV Charge ID menggabungkan peta SPKLU, pencatatan sesi charging, analitik biaya, kesehatan baterai, hingga insight OBD dalam satu aplikasi — dibuat untuk pemilik kendaraan listrik di Indonesia.',
-            ],
-        ];
 
         return view('layouts.ev.product-tour', compact('productTourFeatures', 'productTourAssets', 'productTourFaqs'));
     }

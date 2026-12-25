@@ -54,19 +54,57 @@ class SeoDiscoverabilityTest extends TestCase
         $this->assertStringNotContainsString('<html', strtolower($robots));
     }
 
-    public function test_sitemap_contains_only_indexable_public_homepage(): void
+    public function test_sitemap_lists_both_language_homepages(): void
     {
         $response = $this->get('/sitemap.xml');
 
         $response->assertOk()->assertHeader('Content-Type', 'application/xml');
         $xml = simplexml_load_string($response->getContent());
         $this->assertNotFalse($xml, 'Sitemap must be valid XML.');
-        $locations = array_map('strval', (array) $xml->url->loc);
+        // $xml->url->loc hanya membaca <loc> <url> pertama — iterasi semua node.
+        $locations = [];
+        foreach ($xml->url as $url) {
+            $locations[] = (string) $url->loc;
+        }
 
-        $this->assertSame(['http://localhost/'], $locations);
+        $this->assertSame(['http://localhost/', 'http://localhost/en'], $locations);
         foreach (['/map', '/pln-map', '/download'] as $excluded) {
             $this->assertStringNotContainsString($excluded, $response->getContent());
         }
+    }
+
+    public function test_english_homepage_is_served_at_en_with_hreflang_pairing(): void
+    {
+        $response = $this->get('/en');
+
+        $response->assertOk()
+            ->assertSee('<html lang="en">', false)
+            ->assertSee('<title>EV Charge ID — Everything Your EV Needs in One Cockpit</title>', false)
+            ->assertSee('Every insight that matters, in one view.', false)
+            ->assertSee('Where is the nearest EV charging station in Indonesia?', false)
+            ->assertSee('property="og:locale" content="en_US"', false)
+            ->assertSee('<link rel="alternate" hreflang="id" href="http://localhost/">', false)
+            ->assertSee('<link rel="alternate" hreflang="en" href="http://localhost/en">', false)
+            ->assertSee('<link rel="alternate" hreflang="x-default" href="http://localhost/">', false)
+            ->assertDontSee('Semua insight penting', false);
+
+        $html = $response->getContent();
+        preg_match('/<script type="application\/ld\+json">(.*?)<\/script>/s', $html, $matches);
+        $jsonLd = json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR);
+        $mainEntity = $jsonLd['@graph'][3]['mainEntity'];
+        $this->assertCount(8, $mainEntity);
+        $this->assertContains('Where is the nearest EV charging station in Indonesia?', array_column($mainEntity, 'name'));
+    }
+
+    public function test_indonesian_homepage_declares_indonesian_locale_and_hreflang(): void
+    {
+        $response = $this->get('/');
+
+        $response->assertOk()
+            ->assertSee('<html lang="id">', false)
+            ->assertSee('property="og:locale" content="id_ID"', false)
+            ->assertSee('property="og:locale:alternate" content="en_US"', false)
+            ->assertSee('<link rel="alternate" hreflang="en" href="http://localhost/en">', false);
     }
 
     public function test_map_routes_remain_redirected_to_homepage(): void
