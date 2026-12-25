@@ -121,10 +121,10 @@
             </div>
         </section>
 
-        <section id="faq" class="product-tour-overview" aria-labelledby="faq-title">
+        <section id="faq" class="product-tour-faq" aria-labelledby="faq-title">
             <p class="product-tour-eyebrow">Pertanyaan umum</p>
-            <h2 id="faq-title">Tentang EV Charge ID</h2>
-            <div class="product-tour-overview__links">
+            <h2 id="faq-title">Pertanyaan yang sering diajukan pengguna EV.</h2>
+            <div class="product-tour-faq__grid">
                 @foreach ($productTourFaqs as $faq)
                     <article>
                         <h3>{{ $faq['question'] }}</h3>

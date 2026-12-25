@@ -31,7 +31,13 @@ class SeoDiscoverabilityTest extends TestCase
         $jsonLd = json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame('https://schema.org', $jsonLd['@context']);
         $this->assertSame(['Organization', 'WebSite', 'SoftwareApplication', 'FAQPage'], array_column($jsonLd['@graph'], '@type'));
-        $this->assertCount(4, $jsonLd['@graph'][3]['mainEntity']);
+        $mainEntity = $jsonLd['@graph'][3]['mainEntity'];
+        $this->assertCount(8, $mainEntity);
+        // FAQ harus mencerminkan search intent pengguna EV di Google.
+        $questions = array_column($mainEntity, 'name');
+        $this->assertContains('Di mana lokasi SPKLU terdekat?', $questions);
+        $this->assertContains('Berapa tarif charging di SPKLU?', $questions);
+        $this->assertContains('Bagaimana cara mengecek kesehatan baterai mobil listrik (SOH)?', $questions);
     }
 
     public function test_robots_file_is_plain_text_and_points_to_sitemap(): void

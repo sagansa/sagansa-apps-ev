@@ -90,22 +90,42 @@ class EvController extends Controller
             ])
             ->all();
 
+        // FAQ disusun dari search intent nyata pengguna EV Indonesia di Google
+        // ("SPKLU terdekat", "tarif SPKLU", "SOH baterai", dst.) — setiap jawaban
+        // mengikat pertanyaan itu ke fitur aplikasi yang sesuai. JSON-LD FAQPage
+        // memakai array yang sama sehingga markup dan data selalu sinkron.
         $productTourFaqs = [
             [
-                'question' => 'Apa itu EV Charge ID?',
-                'answer' => 'EV Charge ID adalah aplikasi untuk membantu pemilik kendaraan listrik merencanakan perjalanan, mencatat sesi charging, dan memahami informasi kendaraannya.',
+                'question' => 'Di mana lokasi SPKLU terdekat?',
+                'answer' => 'EV Charge ID menyediakan peta SPKLU dengan pencarian dan penanda jumlah titik di tiap area, sehingga Anda dapat melihat pilihan titik isi di sekitar lokasi atau rute Anda tanpa membuka beberapa aplikasi sekaligus.',
             ],
             [
-                'question' => 'Apa yang dapat dilakukan dengan Trip Planner?',
-                'answer' => 'Trip Planner membantu Anda menyiapkan rencana perjalanan dan charging stop sebelum berangkat.',
+                'question' => 'Berapa tarif charging di SPKLU?',
+                'answer' => 'Setiap provider menetapkan tarif dan biaya admin yang berbeda. Di aplikasi, daftar provider beserta tarifnya tersedia dalam satu tempat sehingga perbandingan bisa dilakukan sebelum Anda berangkat.',
             ],
             [
-                'question' => 'Informasi apa yang dapat dicatat pada sesi charging?',
-                'answer' => 'Anda dapat mencatat informasi sesi seperti energi, durasi, dan biaya agar riwayat charging lebih mudah ditinjau.',
+                'question' => 'Apakah charging mobil listrik lebih hemat daripada bensin?',
+                'answer' => 'Jawabannya bergantung pada tarif listrik dan pola berkendara Anda. EV Charge ID mencatat setiap sesi charging — energi, durasi, dan biaya — sehingga pengeluaran riil dapat dilihat dari riwayat Anda sendiri, bukan dari perkiraan umum.',
             ],
             [
-                'question' => 'Apakah EV Charge ID menampilkan informasi kendaraan?',
-                'answer' => 'Fitur My EV + SOH menampilkan informasi kendaraan dan State of Health baterai dalam cockpit aplikasi.',
+                'question' => 'Bagaimana cara mengecek kesehatan baterai mobil listrik (SOH)?',
+                'answer' => 'State of Health (SOH) menggambarkan kondisi baterai dibandingkan kapasitas awalnya. My EV di EV Charge ID menampilkan informasi kendaraan beserta SOH sehingga perubahannya bisa dipantau dari waktu ke waktu.',
+            ],
+            [
+                'question' => 'Bagaimana merencanakan perjalanan jauh dengan mobil listrik?',
+                'answer' => 'Perjalanan jauh dengan EV perlu memperhitungkan titik isi di sepanjang rute. Trip Planner membantu menyiapkan charging stop dan kebutuhan energi sebelum Anda berangkat.',
+            ],
+            [
+                'question' => 'Bagaimana mengetahui efisiensi mobil listrik saya?',
+                'answer' => 'Efisiensi EV umumnya dinyatakan dalam km per kWh. Dari sesi charging yang tercatat, Charging Analytics menampilkan pola biaya dan efisiensi penggunaan kendaraan Anda.',
+            ],
+            [
+                'question' => 'Bagaimana perkembangan pasar mobil listrik di Indonesia?',
+                'answer' => 'Tab EV Market merangkum pangsa pasar, tren penjualan bulanan, dan katalog kendaraan listrik di Indonesia dalam satu tampilan.',
+            ],
+            [
+                'question' => 'Aplikasi apa yang cocok untuk pendamping mobil listrik di Indonesia?',
+                'answer' => 'EV Charge ID menggabungkan peta SPKLU, pencatatan sesi charging, analitik biaya, kesehatan baterai, hingga insight OBD dalam satu aplikasi — dibuat untuk pemilik kendaraan listrik di Indonesia.',
             ],
         ];
 

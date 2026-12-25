@@ -55,6 +55,7 @@
 .product-tour-page .product-tour-overview h2,
 .product-tour-page .product-tour-feature h2,
 .product-tour-page .product-tour-support h2,
+.product-tour-page .product-tour-faq h2,
 .product-tour-page .product-tour-download h2 {
     margin: 0;
     color: inherit;
@@ -244,7 +245,8 @@
     scroll-margin-top: 5.5rem;
 }
 
-.product-tour-page .product-tour-overview h2 {
+.product-tour-page .product-tour-overview h2,
+.product-tour-page .product-tour-faq h2 {
     max-width: 15ch;
     font-size: clamp(2.25rem, 4.5vw, 4.3rem);
 }
@@ -305,6 +307,42 @@
 
 .product-tour-page .product-tour-faq__back {
     margin-top: 2.5rem;
+}
+
+/* FAQ pakai layout editorial sendiri (bukan menumpang grid daftar fitur):
+    2-3 kolom lebar supaya teks tanya-jawab nyaman dibaca. */
+.product-tour-page .product-tour-faq {
+    padding-block: clamp(4rem, 9vw, 8rem);
+    border-top: 1px solid var(--tour-border);
+    scroll-margin-top: 5.5rem;
+}
+
+.product-tour-page .product-tour-faq__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+    gap: 2.25rem 3rem;
+    margin-top: 3.5rem;
+}
+
+.product-tour-page .product-tour-faq__grid article {
+    border-top: 1px solid var(--tour-ink);
+    padding-top: 1.25rem;
+}
+
+.product-tour-page .product-tour-faq__grid h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.product-tour-page .product-tour-faq__grid p {
+    margin: 0.6rem 0 0;
+    color: var(--tour-muted);
+    font-size: 0.95rem;
+    line-height: 1.7;
 }
 
 .product-tour-page .product-tour-feature {
@@ -687,6 +725,7 @@
     .product-tour-page .product-tour-overview h2,
     .product-tour-page .product-tour-feature h2,
     .product-tour-page .product-tour-support h2,
+    .product-tour-page .product-tour-faq h2,
     .product-tour-page .product-tour-download h2 {
         max-width: 100%;
         font-size: clamp(2.2rem, 10vw, 3.5rem);
