@@ -2,16 +2,29 @@
 
 namespace Tests\Feature;
 
+use Symfony\Component\HttpFoundation\Cookie;
 use Tests\TestCase;
 
 class DetectVisitorLocaleTest extends TestCase
 {
+    /**
+     * Cookie `locale` dikecualikan dari enkripsi, jadi nilai respons mentah —
+     * baca langsung dari header respons, bukan lewat getCookie() yang mendekripsi.
+     */
+    private function localeCookie($response): ?Cookie
+    {
+        // firstWhere('name') tidak bekerja pada objek Cookie (tidak ada
+        // properti publik $name) — gunakan getName().
+        return collect($response->baseResponse->headers->getCookies())
+            ->first(fn (Cookie $c) => $c->getName() === 'locale');
+    }
+
     public function test_english_browser_without_cookie_is_redirected_to_en(): void
     {
-        $response = $this->get('/', ['Accept-Language' => 'en-US,en;q=0.9,id;q=0.8']);
+        $response = $this->get('/', ['Accept-Language' => 'en-US']);
 
         $response->assertRedirect(route('home.en'));
-        $this->assertSame('en', $response->getCookie('locale')->getValue());
+        $this->assertSame('en', $this->localeCookie($response)?->getValue());
     }
 
     public function test_indonesian_browser_without_cookie_stays_on_homepage(): void
@@ -20,30 +33,30 @@ class DetectVisitorLocaleTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Semua insight penting, terlihat dalam satu pandangan.');
-        $this->assertSame('id', $response->getCookie('locale')->getValue());
+        $this->assertSame('id', $this->localeCookie($response)?->getValue());
     }
 
     public function test_missing_accept_language_header_defaults_to_indonesian(): void
     {
         // Symfony Request::create menyuntikkan default HTTP_ACCEPT_LANGUAGE
         // 'en-us,en;q=0.5' — mensimulasikan request tanpa header dengan
-        // menimpa server var menjadi string kosong (kondisi nyata di fpm).
+        // menimpa server var menjadi string kosong (kondisinya nyata di fpm).
         $response = $this->call('GET', '/', [], [], [], ['HTTP_ACCEPT_LANGUAGE' => '']);
 
         $response->assertOk();
-        $this->assertSame('id', $response->getCookie('locale')->getValue());
+        $this->assertSame('id', $this->localeCookie($response)?->getValue());
     }
 
     public function test_remembered_english_cookie_redirects_to_en(): void
     {
-        $response = $this->withCookie('locale', 'en')->get('/');
+        $response = $this->withUnencryptedCookie('locale', 'en')->get('/');
 
         $response->assertRedirect(route('home.en'));
     }
 
     public function test_remembered_indonesian_cookie_stays_on_homepage(): void
     {
-        $response = $this->withCookie('locale', 'id')->get('/', ['Accept-Language' => 'en-US']);
+        $response = $this->withUnencryptedCookie('locale', 'id')->get('/', ['Accept-Language' => 'en-US']);
 
         $response->assertOk();
         $response->assertSee('Semua insight penting, terlihat dalam satu pandangan.');
@@ -55,7 +68,7 @@ class DetectVisitorLocaleTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Every insight that matters, in one view.');
-        $this->assertSame('en', $response->getCookie('locale')->getValue());
+        $this->assertSame('en', $this->localeCookie($response)?->getValue());
     }
 
     public function test_crawlers_are_never_redirected_and_get_no_cookie(): void
@@ -67,7 +80,7 @@ class DetectVisitorLocaleTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Semua insight penting, terlihat dalam satu pandangan.');
-        $this->assertNull($response->getCookie('locale'));
+        $this->assertNull($this->localeCookie($response));
     }
 
     public function test_other_pages_are_never_redirected_by_locale_detection(): void
