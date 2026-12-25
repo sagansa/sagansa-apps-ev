@@ -3,7 +3,7 @@
 @section('title', 'EV Charge ID — Semua Kebutuhan EV dalam Satu Cockpit')
 @section('description', 'Kenali fitur EV Charge ID untuk merencanakan perjalanan, mencatat charging, memahami kendaraan, dan membaca insight EV Anda.')
 @section('body_class', 'product-tour-page')
-@section('content_classes', 'flex-grow')
+@section('content_classes', 'flex-grow pt-16 md:pt-16')
 
 @section('content')
     <main>
