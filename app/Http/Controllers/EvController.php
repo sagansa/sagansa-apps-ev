@@ -20,10 +20,53 @@ use Illuminate\Http\Request;
 
 class EvController extends Controller
 {
-    public function index()
+    public function index(): \Illuminate\Contracts\View\View
     {
-        // Arahkan ke halaman map atau halaman lain yang Anda inginkan
-        return view('layouts.ev.home');
+        $productTourFeatures = [
+            [
+                'id' => 'trip-planner',
+                'label' => 'Trip Planner',
+                'title' => 'Rencanakan perjalanan sebelum berangkat.',
+                'description' => 'Siapkan charging stop dan kebutuhan energi untuk perjalanan listrik Anda.',
+                'asset' => 'trip-planner',
+                'alt' => 'Trip Planner EV Charge ID',
+            ],
+            [
+                'id' => 'charging-session',
+                'label' => 'Charging Session',
+                'title' => 'Simpan setiap sesi charging.',
+                'description' => 'Catat energi, durasi, dan biaya agar pengalaman charging mudah dipahami kembali.',
+                'asset' => 'charging-session',
+                'alt' => 'Charging Session EV Charge ID',
+            ],
+            [
+                'id' => 'charging-analytics',
+                'label' => 'Charging Analytics',
+                'title' => 'Ubah riwayat menjadi insight.',
+                'description' => 'Lihat pola biaya dan efisiensi dari sesi charging yang sudah tersimpan.',
+                'asset' => 'charging-analytics',
+                'alt' => 'Charging analytics EV Charge ID',
+            ],
+            [
+                'id' => 'my-ev',
+                'label' => 'My EV + SOH',
+                'title' => 'Kenali kendaraan dari cockpit-nya.',
+                'description' => 'Pantau kendaraan, baterai, dan State of Health dalam satu tampilan.',
+                'asset' => 'my-ev-cockpit',
+                'alt' => 'My EV cockpit and State of Health EV Charge ID',
+            ],
+        ];
+
+        $productTourAssets = collect($productTourFeatures)
+            ->mapWithKeys(fn (array $feature) => [
+                $feature['asset'] => [
+                    'png' => asset("images/product-tour/{$feature['asset']}.png"),
+                    'webp' => asset("images/product-tour/{$feature['asset']}.webp"),
+                ],
+            ])
+            ->all();
+
+        return view('layouts.ev.product-tour', compact('productTourFeatures', 'productTourAssets'));
     }
 
     public function plnMap()
