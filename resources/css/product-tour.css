@@ -21,6 +21,7 @@
 .product-tour-page .product-tour-overview,
 .product-tour-page .product-tour-feature,
 .product-tour-page .product-tour-support,
+.product-tour-page .product-tour-faq,
 .product-tour-page .product-tour-download {
     width: min(calc(100% - 3rem), 1180px);
     margin-inline: auto;
@@ -621,6 +622,7 @@
     .product-tour-page .product-tour-overview,
     .product-tour-page .product-tour-feature,
     .product-tour-page .product-tour-support,
+    .product-tour-page .product-tour-faq,
     .product-tour-page .product-tour-download {
         width: min(calc(100% - 2rem), 34rem);
     }
