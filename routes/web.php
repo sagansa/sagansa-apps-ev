@@ -55,7 +55,7 @@ Route::post('/account-deletion/confirm/{id}/{hash}', [AccountDeletionController:
     ->middleware(['signed', 'throttle:5,1'])
     ->name('account-deletion.confirm.post');
 
-Route::get('/', [EvController::class, 'plnMap'])->name('home');
+Route::get('/', [EvController::class, 'index'])->name('home');
 
 // QR pintar download app — konten QR di popup desktop mengarah ke sini agar
 // OS ponsel pemindai dideteksi saat link dibuka (lihat AppDownloadController).
