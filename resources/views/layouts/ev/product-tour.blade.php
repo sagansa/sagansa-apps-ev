@@ -95,7 +95,10 @@
                     <p class="product-tour-eyebrow">{{ $feature['label'] }}</p>
                     <h2 id="{{ $feature['id'] }}-title">{{ $feature['title'] }}</h2>
                     <p>{{ $feature['description'] }}</p>
-                    <a href="#download" class="product-tour-text-link">Mulai dengan EV Charge ID <span aria-hidden="true">↗</span></a>
+                    <div class="product-tour-feature__actions">
+                        <a href="#download" class="product-tour-text-link">Mulai dengan EV Charge ID <span aria-hidden="true">↗</span></a>
+                        <a href="#features" class="product-tour-text-link product-tour-text-link--muted"><span aria-hidden="true">←</span> Daftar fitur</a>
+                    </div>
                 </div>
             </section>
         @endforeach
@@ -111,7 +114,10 @@
                 <p class="product-tour-eyebrow">OBD + Vehicle Insights</p>
                 <h2 id="insights-title">Telemetri kendaraan, hadir sebagai insight yang bisa dipahami.</h2>
                 <p>Hubungkan data kendaraan melalui OBD untuk melihat informasi perjalanan dan kondisi kendaraan dalam cockpit EV Charge ID. Data ini membantu Anda memahami kebiasaan berkendara dan merawat kendaraan berdasarkan konteksnya.</p>
-                <a href="#download" class="product-tour-text-link">Bawa insight ini ke perjalanan Anda <span aria-hidden="true">↗</span></a>
+                <div class="product-tour-feature__actions">
+                    <a href="#download" class="product-tour-text-link">Bawa insight ini ke perjalanan Anda <span aria-hidden="true">↗</span></a>
+                    <a href="#features" class="product-tour-text-link product-tour-text-link--muted"><span aria-hidden="true">←</span> Daftar fitur</a>
+                </div>
             </div>
         </section>
 
@@ -125,6 +131,9 @@
                         <p>{{ $faq['answer'] }}</p>
                     </article>
                 @endforeach
+            </div>
+            <div class="product-tour-faq__back">
+                <a href="#features" class="product-tour-text-link product-tour-text-link--muted"><span aria-hidden="true">←</span> Daftar fitur</a>
             </div>
         </section>
 
