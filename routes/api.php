@@ -46,7 +46,10 @@ use App\Http\Controllers\Api\V1\ObdAdapterProductController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1')->group(function () {
+// App Gate (spec 2026-12-26): semua /api/v1 wajib tandatangan app resmi
+// saat APP_GATE_MODE=enforce — publik, auth, dan sanctum sama. Pengecualian
+// path internal/* dicek di middleware.
+Route::prefix('v1')->middleware('app_gate')->group(function () {
     Route::post('/auth/register', [AuthController::class, 'register']);
     Route::post('/auth/login', [AuthController::class, 'login']);
     Route::post('/auth/verify-email', [AuthController::class, 'verifyEmail']);
