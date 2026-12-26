@@ -102,24 +102,9 @@
         }
     </style>
 
-    <!-- Google Tag Manager -->
-        <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-        new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-        j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-        'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-        })(window,document,'script','dataLayer','GTM-NZF599BJ');</script>
-        <!-- End Google Tag Manager -->
-
-    <!-- Google tag (gtag.js) -->
-    @if(config('analytics.tracking_id'))
-        <script async src="https://www.googletagmanager.com/gtag/js?id={{ config('analytics.tracking_id') }}"></script>
-        <script>
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', '{{ config('analytics.tracking_id') }}');
-        </script>
-    @endif
+    <!-- GTM + Google Analytics tidak lagi dimuat dari sini: pemuatannya
+         dipindah ke partials/cookie-consent.blade.php dan tertahan sampai
+         pengunjung menerima cookie analitik (UU PDP No. 27/2022). -->
 </head>
 
 <body class="flex flex-col min-h-screen bg-ev-white text-ev-gray-800 @yield('body_class')">
@@ -289,6 +274,8 @@
         @yield('content')
     </div>
 
+    @include('partials.footer')
+
     @stack('scripts')
 
     <script>
@@ -302,6 +289,7 @@
         // tidak melempar TypeError di setiap klik.
     </script>
     <x-app-download-modal />
+    @include('partials.cookie-consent')
 </body>
 
 </html>
