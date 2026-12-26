@@ -73,8 +73,36 @@ class PublicSpkluStatsService
         } catch (Throwable $e) {
             Log::warning('public-stats: cache gagal, hitung langsung', ['error' => $e->getMessage()]);
 
-            return $this->compute();
+            try {
+                return $this->compute();
+            } catch (Throwable $e) {
+                Log::warning('public-stats: gagal menghitung angka publik', ['error' => $e->getMessage()]);
+
+                return self::emptySummary();
+            }
         }
+    }
+
+    /** Payload fallback bila query stats gagal — homepage tetap 200. */
+    private static function emptySummary(): array
+    {
+        return [
+            'locations' => 0,
+            'charging' => 0,
+            'charging_types' => [],
+            'charging_tiers' => [],
+            'provider_count' => 0,
+            'providers' => [],
+            'generated_at' => now()->toISOString(),
+        ];
+    }
+
+    /** Angka exact dengan pemisah ribuan sesuai locale (spec §Pita statistik). */
+    public function format(int $value): string
+    {
+        $separator = app()->getLocale() === 'id' ? '.' : ',';
+
+        return number_format($value, 0, ',', $separator);
     }
 
     public function compute(): array

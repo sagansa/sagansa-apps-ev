@@ -129,4 +129,54 @@ class PublicSpkluStatsServiceTest extends TestCase
         $this->assertSame(0, $stats['provider_count']);
         $this->assertSame([], $stats['providers']);
     }
+
+    public function test_hasil_di_cache_dan_konsisten(): void
+    {
+        $service = app(PublicSpkluStatsService::class);
+
+        $pertama = $service->summary();
+        $kedua = $service->summary();
+
+        $this->assertSame($pertama, $kedua);
+        $this->assertNotNull(\Illuminate\Support\Facades\Cache::get(
+            PublicSpkluStatsService::CACHE_PREFIX.config('spklu.serving_source')
+        ));
+    }
+
+    public function test_query_gagal_mengembalikan_payload_nol_dan_mencatat_log(): void
+    {
+        \Illuminate\Support\Facades\Log::spy();
+
+        $service = new class extends PublicSpkluStatsService
+        {
+            public function compute(): array
+            {
+                throw new \RuntimeException('database tidak tersedia');
+            }
+        };
+
+        $stats = $service->summary();
+
+        $this->assertSame(0, $stats['locations']);
+        $this->assertSame(0, $stats['charging']);
+        $this->assertSame([], $stats['charging_types']);
+        $this->assertSame([], $stats['charging_tiers']);
+        $this->assertSame(0, $stats['provider_count']);
+        $this->assertSame([], $stats['providers']);
+        $this->assertNotEmpty($stats['generated_at']);
+
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->atLeast()->once();
+    }
+
+    public function test_formatter_angka_mengikuti_locale(): void
+    {
+        $service = app(PublicSpkluStatsService::class);
+
+        app()->setLocale('id');
+        $this->assertSame('12.480', $service->format(12480));
+
+        app()->setLocale('en');
+        $this->assertSame('12,480', $service->format(12480));
+        $this->assertSame('0', $service->format(0));
+    }
 }
