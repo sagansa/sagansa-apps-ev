@@ -25,6 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // Gerbang config-driven Trip Planner (default mati — masa analitik).
             'trip_planner_auth' => \App\Http\Middleware\TripPlannerAuth::class,
             'trip_planner_limit' => \App\Http\Middleware\TripPlannerDailyLimit::class,
+            // App Gate — hanya request bertandatangan dari apps resmi (spec 2026-12-26).
+            'app_gate' => \App\Http\Middleware\VerifyAppSignature::class,
         ]);
 
         // Deteksi bahasa pengunjung (cookie + Accept-Language) untuk homepage
