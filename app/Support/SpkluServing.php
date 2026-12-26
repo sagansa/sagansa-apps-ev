@@ -105,6 +105,23 @@ class SpkluServing
     }
 
     /**
+     * Query stasiun serving tanpa filter user (search, provinsi, radius, dst)
+     * dan tanpa eager load — komposisi applyComposition + koordinat not-null,
+     * SEMUA dengan filter yang sama seperti baseQuery/markers/computeSyncMarkers.
+     *
+     * Dipakai penyaji angka publik (PublicSpkluStatsService) agar count =
+     * baris yang benar-benar tayang di peta, tanpa membebani eager load.
+     *
+     * @return Builder<ChargingStation>
+     */
+    public static function servingStationQuery(): Builder
+    {
+        return self::applyComposition(ChargingStation::query())
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude');
+    }
+
+    /**
      * Base query SPKLU — tanpa filter user (search, provinsi, radius, dst).
      * Dipakai SpkluLocationController::index() (filter user ditambahkan
      * di atasnya) dan ExportAppSeed (seed generator).
@@ -113,11 +130,7 @@ class SpkluServing
      */
     public static function baseQuery(): Builder
     {
-        return self::applyComposition(
-            ChargingStation::with(['chargerBoxes.connectors', 'provider'])
-        )
-            ->whereNotNull('latitude')
-            ->whereNotNull('longitude');
+        return self::servingStationQuery()->with(['chargerBoxes.connectors', 'provider']);
     }
 
     /**
