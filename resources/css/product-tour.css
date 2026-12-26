@@ -27,8 +27,10 @@
     margin-inline: auto;
 }
 
+/* Stat rail memakai ruang vertikal hero — padding atas dipangkas agar H1 +
+   CTA tetap di atas fold pada laptop pendek (1440×768 pun masih muat). */
 .product-tour-page .product-tour-hero {
-    padding-block: clamp(4.5rem, 9vw, 8rem) clamp(4rem, 8vw, 7rem);
+    padding-block: clamp(1.5rem, 3vw, 3rem) clamp(3.5rem, 7vw, 6rem);
 }
 
 .product-tour-page .product-tour-hero__grid {
@@ -36,7 +38,7 @@
     grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
     gap: clamp(2.5rem, 6vw, 6rem);
     align-items: center;
-    min-height: 650px;
+    min-height: 560px;
 }
 
 .product-tour-page .product-tour-hero__copy {
@@ -84,7 +86,7 @@
 }
 
 .product-tour-page .product-tour-stats {
-    margin-block-end: clamp(2rem, 4vw, 3.25rem);
+    margin-block-end: clamp(1.25rem, 2.5vw, 2rem);
 }
 
 .product-tour-page .product-tour-stats__list {
