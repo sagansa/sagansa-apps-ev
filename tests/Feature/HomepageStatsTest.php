@@ -8,15 +8,16 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Homepage product-tour: stat rail + panel disclosure.
+ * Homepage product-tour: stat rail + modal detail.
  * - Ketiga tile dirender dengan angka dari PublicSpkluStatsService.
- * - Panel dirender SSR (tersembunyi) dan bisa dibuka via aria-expanded.
+ * - Modal dirender SSR tersembunyi (role="dialog"); JS yang menampilkan blok
+ *   sesuai tile dan mengelola fokus.
  */
 class HomepageStatsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_homepage_menampilkan_stat_rail_dan_panel(): void
+    public function test_homepage_menampilkan_stat_rail_dan_modal(): void
     {
         $provider = Provider::create(['name' => 'Voltron', 'status' => 1, 'public' => 1]);
         ChargingStation::create([
@@ -38,8 +39,11 @@ class HomepageStatsTest extends TestCase
         $response->assertSee('data-stats-trigger="locations"', false);
         $response->assertSee('data-stats-trigger="charging"', false);
         $response->assertSee('data-stats-trigger="providers"', false);
-        $response->assertSee('id="stats-panel"', false);
-        $response->assertSee('aria-expanded="false"', false);
+        $response->assertSee('id="stats-modal"', false);
+        $response->assertSee('role="dialog"', false);
+        $response->assertSee('aria-modal="true"', false);
+        $response->assertSee('aria-haspopup="dialog"', false);
+        $response->assertSee('data-stats-close', false);
         $response->assertSee('data-stats-panel="providers"', false);
         $response->assertSee('__value">1</span>', false); // angka lokasi exact, format id → "1"
         $response->assertSee('Voltron', false);

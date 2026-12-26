@@ -34,7 +34,7 @@
                 <ul class="product-tour-stats__list" aria-label="{{ __('tour.stats.eyebrow') }}">
                     <li>
                         <button type="button" class="product-tour-stats__trigger" data-stats-trigger="locations"
-                                aria-expanded="false" aria-controls="stats-panel"
+                                aria-haspopup="dialog" aria-controls="stats-modal"
                                 aria-label="{{ __('tour.stats.open_aria_locations') }}">
                             <span class="product-tour-stats__value">{{ $formatAngka($publicStats['locations']) }}</span>
                             <span class="product-tour-stats__label">{{ __('tour.stats.locations_label') }}</span>
@@ -43,7 +43,7 @@
                     </li>
                     <li>
                         <button type="button" class="product-tour-stats__trigger" data-stats-trigger="charging"
-                                aria-expanded="false" aria-controls="stats-panel"
+                                aria-haspopup="dialog" aria-controls="stats-modal"
                                 aria-label="{{ __('tour.stats.open_aria_charging') }}">
                             <span class="product-tour-stats__value">{{ $formatAngka($publicStats['charging']) }}</span>
                             <span class="product-tour-stats__label">{{ __('tour.stats.charging_label') }}</span>
@@ -52,7 +52,7 @@
                     </li>
                     <li>
                         <button type="button" class="product-tour-stats__trigger" data-stats-trigger="providers"
-                                aria-expanded="false" aria-controls="stats-panel"
+                                aria-haspopup="dialog" aria-controls="stats-modal"
                                 aria-label="{{ __('tour.stats.open_aria_providers') }}">
                             <span class="product-tour-stats__value">{{ $formatAngka($publicStats['provider_count']) }}</span>
                             <span class="product-tour-stats__label">{{ __('tour.stats.providers_label') }}</span>
@@ -60,9 +60,6 @@
                         </button>
                     </li>
                 </ul>
-                <div class="product-tour-stats__panel" id="stats-panel" role="region" aria-label="{{ __('tour.stats.eyebrow') }}" hidden>
-                    @include('partials.stats-panel')
-                </div>
             </div>
             <div class="product-tour-hero__grid">
                 <div class="product-tour-hero__copy" data-tour-reveal>
@@ -173,6 +170,23 @@
                 @include('partials.app-download-badges')
             </div>
         </section>
+
+        {{-- Modal detail stat rail: lokasi/charging → download aplikasi,
+             provider → daftar operator. Konten SSR, JS hanya menampilkan satu
+             blok dan mengelola fokus (spec 2026-12-26, revisi modal). --}}
+        <div class="product-tour-modal" id="stats-modal" hidden>
+            <div class="product-tour-modal__backdrop" data-stats-close></div>
+            <div class="product-tour-modal__card" role="dialog" aria-modal="true" aria-labelledby="stats-modal-title">
+                <button type="button" class="product-tour-modal__close" data-stats-close
+                        aria-label="{{ __('tour.stats.close_aria') }}">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                         stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6L6 18"/>
+                    </svg>
+                </button>
+                @include('partials.stats-panel')
+            </div>
+        </div>
     </main>
 @endsection
 
@@ -201,43 +215,57 @@
 
         (() => {
             const triggers = document.querySelectorAll('[data-stats-trigger]');
-            const panel = document.getElementById('stats-panel');
-            const blocks = document.querySelectorAll('[data-stats-panel]');
-            if (!triggers.length || !panel || !blocks.length) {
+            const modal = document.getElementById('stats-modal');
+            if (!triggers.length || !modal) {
                 return;
             }
+            const card = modal.querySelector('.product-tour-modal__card');
+            const blocks = modal.querySelectorAll('[data-stats-panel]');
+            const closers = modal.querySelectorAll('[data-stats-close]');
+            const closeButton = modal.querySelector('.product-tour-modal__close');
+            const TRANSITION_MS = 180;
+            let lastTrigger = null;
+
+            const open = (mode, trigger) => {
+                const target = modal.querySelector(`[data-stats-panel="${mode}"]`);
+                if (!target) {
+                    return;
+                }
+                blocks.forEach((block) => { block.hidden = block !== target; });
+                const title = target.querySelector('h3');
+                if (title && title.id && card) {
+                    card.setAttribute('aria-labelledby', title.id);
+                }
+                lastTrigger = trigger || null;
+                modal.hidden = false;
+                document.documentElement.classList.add('stats-modal-locked');
+                window.requestAnimationFrame(() => modal.classList.add('is-open'));
+                if (closeButton) {
+                    closeButton.focus();
+                }
+            };
 
             const close = () => {
-                panel.hidden = true;
-                blocks.forEach((block) => { block.hidden = true; });
-                triggers.forEach((trigger) => trigger.setAttribute('aria-expanded', 'false'));
+                if (modal.hidden) {
+                    return;
+                }
+                modal.classList.remove('is-open');
+                document.documentElement.classList.remove('stats-modal-locked');
+                window.setTimeout(() => { modal.hidden = true; }, TRANSITION_MS);
+                if (lastTrigger) {
+                    lastTrigger.focus();
+                }
+                lastTrigger = null;
             };
 
             triggers.forEach((trigger) => {
-                trigger.addEventListener('click', () => {
-                    const isOpen = trigger.getAttribute('aria-expanded') === 'true';
-                    const mode = trigger.dataset.statsTrigger;
-                    const target = document.querySelector(`[data-stats-panel="${mode}"]`);
-                    close();
-                    if (isOpen || !target) {
-                        return;
-                    }
-                    trigger.setAttribute('aria-expanded', 'true');
-                    target.hidden = false;
-                    panel.hidden = false;
-                });
+                trigger.addEventListener('click', () => open(trigger.dataset.statsTrigger, trigger));
             });
-
+            closers.forEach((element) => element.addEventListener('click', close));
             document.addEventListener('keydown', (event) => {
-                if (event.key !== 'Escape') {
-                    return;
+                if (event.key === 'Escape') {
+                    close();
                 }
-                const open = document.querySelector('[data-stats-trigger][aria-expanded="true"]');
-                if (!open) {
-                    return;
-                }
-                close();
-                open.focus();
             });
         })();
     </script>

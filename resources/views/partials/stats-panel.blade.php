@@ -1,16 +1,17 @@
-{{-- Isi panel disclosure stat rail — TIGA blok, satu terlihat.
-     Dirender SSR, interaksi hanya menyembunyikan/menampilkan (tanpa fetch). --}}
+{{-- Isi modal stat rail — TIGA blok, satu terlihat saat modal dibuka.
+     Dirender SSR, interaksi hanya menyembunyikan/menampilkan (tanpa fetch).
+     h3 ber-id dipakai dialog sebagai aria-labelledby dinamis (lihat JS). --}}
 <div data-stats-panel="locations" hidden>
     <div class="product-tour-stats__panelcopy">
-        <h3 id="stats-panel-title">{{ __('tour.stats.panel_locations_title') }}</h3>
-        <p>{{ __('tour.stats.panel_charging_copy') }}</p>
+        <h3 id="stats-modal-title">{{ __('tour.stats.panel_locations_title') }}</h3>
+        <p>{{ __('tour.stats.panel_locations_copy') }}</p>
     </div>
     @include('partials.app-download-badges')
 </div>
 
 <div data-stats-panel="charging" hidden>
     <div class="product-tour-stats__panelcopy">
-        <h3>{{ __('tour.stats.panel_charging_title') }}</h3>
+        <h3 id="stats-modal-title-charging">{{ __('tour.stats.panel_charging_title') }}</h3>
         <p>{{ __('tour.stats.panel_charging_copy') }}</p>
     </div>
     <div class="product-tour-stats__tables">
@@ -44,7 +45,8 @@
 
 <div data-stats-panel="providers" hidden>
     <div class="product-tour-stats__panelcopy">
-        <h3>{{ __('tour.stats.panel_providers_title') }}</h3>
+        <h3 id="stats-modal-title-providers">{{ __('tour.stats.panel_providers_title') }}</h3>
+        <p>{{ __('tour.stats.panel_providers_copy') }}</p>
     </div>
     <ul class="product-tour-stats__providers">
         @foreach ($publicStats['providers'] as $provider)
