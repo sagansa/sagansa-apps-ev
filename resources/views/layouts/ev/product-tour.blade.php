@@ -27,27 +27,66 @@
 @section('content')
     <main>
         <section id="hero" class="product-tour-hero" aria-labelledby="hero-title">
-            <div class="product-tour-hero__copy" data-tour-reveal>
-                <p class="product-tour-eyebrow">{{ __('tour.hero.eyebrow') }}</p>
-                <h1 id="hero-title">{{ __('tour.hero.title') }}</h1>
-                <p class="product-tour-hero__lede">{{ __('tour.hero.lede') }}</p>
-                <a class="product-tour-button product-tour-button--primary" href="#download">{{ __('tour.hero.cta') }}</a>
-                <div class="product-tour-proof-list" aria-label="{{ __('tour.hero.proof_aria') }}">
-                    @foreach (__('tour.hero.proof') as $proof)
-                        <a href="#{{ $proof['anchor'] }}">{{ $proof['label'] }}</a>
-                    @endforeach
+            <div class="product-tour-stats" data-tour-reveal>
+                @php
+                    $formatAngka = fn (int $value) => number_format($value, 0, ',', app()->getLocale() === 'id' ? '.' : ',');
+                @endphp
+                <ul class="product-tour-stats__list" aria-label="{{ __('tour.stats.eyebrow') }}">
+                    <li>
+                        <button type="button" class="product-tour-stats__trigger" data-stats-trigger="locations"
+                                aria-expanded="false" aria-controls="stats-panel"
+                                aria-label="{{ __('tour.stats.open_aria_locations') }}">
+                            <span class="product-tour-stats__value">{{ $formatAngka($publicStats['locations']) }}</span>
+                            <span class="product-tour-stats__label">{{ __('tour.stats.locations_label') }}</span>
+                            <span class="product-tour-stats__hint">{{ __('tour.stats.locations_hint') }}</span>
+                        </button>
+                    </li>
+                    <li>
+                        <button type="button" class="product-tour-stats__trigger" data-stats-trigger="charging"
+                                aria-expanded="false" aria-controls="stats-panel"
+                                aria-label="{{ __('tour.stats.open_aria_charging') }}">
+                            <span class="product-tour-stats__value">{{ $formatAngka($publicStats['charging']) }}</span>
+                            <span class="product-tour-stats__label">{{ __('tour.stats.charging_label') }}</span>
+                            <span class="product-tour-stats__hint">{{ __('tour.stats.charging_hint') }}</span>
+                        </button>
+                    </li>
+                    <li>
+                        <button type="button" class="product-tour-stats__trigger" data-stats-trigger="providers"
+                                aria-expanded="false" aria-controls="stats-panel"
+                                aria-label="{{ __('tour.stats.open_aria_providers') }}">
+                            <span class="product-tour-stats__value">{{ $formatAngka($publicStats['provider_count']) }}</span>
+                            <span class="product-tour-stats__label">{{ __('tour.stats.providers_label') }}</span>
+                            <span class="product-tour-stats__hint">{{ __('tour.stats.providers_hint') }}</span>
+                        </button>
+                    </li>
+                </ul>
+                <div class="product-tour-stats__panel" id="stats-panel" role="region" aria-label="{{ __('tour.stats.eyebrow') }}" hidden>
+                    @include('partials.stats-panel')
                 </div>
             </div>
-            <div class="product-tour-atlas" data-tour-reveal aria-label="{{ __('tour.hero.atlas_aria') }}">
-                @foreach (__('tour.hero.atlas') as $device)
-                    <figure class="product-tour-atlas__device product-tour-atlas__device--{{ $loop->iteration === 1 ? 'trip' : ($loop->iteration === 2 ? 'session' : 'cockpit') }}">
-                        <picture>
-                            <source srcset="{{ $productTourAssets[$device['asset']]['webp'] }}" type="image/webp">
-                            <img src="{{ $productTourAssets[$device['asset']]['png'] }}" alt="{{ $device['alt'] }}" width="1320" height="2868" loading="eager" decoding="async">
-                        </picture>
-                        <figcaption>{{ $device['caption'] }}</figcaption>
-                    </figure>
-                @endforeach
+            <div class="product-tour-hero__grid">
+                <div class="product-tour-hero__copy" data-tour-reveal>
+                    <p class="product-tour-eyebrow">{{ __('tour.hero.eyebrow') }}</p>
+                    <h1 id="hero-title">{{ __('tour.hero.title') }}</h1>
+                    <p class="product-tour-hero__lede">{{ __('tour.hero.lede') }}</p>
+                    <a class="product-tour-button product-tour-button--primary" href="#download">{{ __('tour.hero.cta') }}</a>
+                    <div class="product-tour-proof-list" aria-label="{{ __('tour.hero.proof_aria') }}">
+                        @foreach (__('tour.hero.proof') as $proof)
+                            <a href="#{{ $proof['anchor'] }}">{{ $proof['label'] }}</a>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="product-tour-atlas" data-tour-reveal aria-label="{{ __('tour.hero.atlas_aria') }}">
+                    @foreach (__('tour.hero.atlas') as $device)
+                        <figure class="product-tour-atlas__device product-tour-atlas__device--{{ $loop->iteration === 1 ? 'trip' : ($loop->iteration === 2 ? 'session' : 'cockpit') }}">
+                            <picture>
+                                <source srcset="{{ $productTourAssets[$device['asset']]['webp'] }}" type="image/webp">
+                                <img src="{{ $productTourAssets[$device['asset']]['png'] }}" alt="{{ $device['alt'] }}" width="1320" height="2868" loading="eager" decoding="async">
+                            </picture>
+                            <figcaption>{{ $device['caption'] }}</figcaption>
+                        </figure>
+                    @endforeach
+                </div>
             </div>
         </section>
 
@@ -158,6 +197,48 @@
             }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
 
             document.querySelectorAll('[data-tour-reveal]').forEach((element) => observer.observe(element));
+        })();
+
+        (() => {
+            const triggers = document.querySelectorAll('[data-stats-trigger]');
+            const panel = document.getElementById('stats-panel');
+            const blocks = document.querySelectorAll('[data-stats-panel]');
+            if (!triggers.length || !panel || !blocks.length) {
+                return;
+            }
+
+            const close = () => {
+                panel.hidden = true;
+                blocks.forEach((block) => { block.hidden = true; });
+                triggers.forEach((trigger) => trigger.setAttribute('aria-expanded', 'false'));
+            };
+
+            triggers.forEach((trigger) => {
+                trigger.addEventListener('click', () => {
+                    const isOpen = trigger.getAttribute('aria-expanded') === 'true';
+                    const mode = trigger.dataset.statsTrigger;
+                    const target = document.querySelector(`[data-stats-panel="${mode}"]`);
+                    close();
+                    if (isOpen || !target) {
+                        return;
+                    }
+                    trigger.setAttribute('aria-expanded', 'true');
+                    target.hidden = false;
+                    panel.hidden = false;
+                });
+            });
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key !== 'Escape') {
+                    return;
+                }
+                const open = document.querySelector('[data-stats-trigger][aria-expanded="true"]');
+                if (!open) {
+                    return;
+                }
+                close();
+                open.focus();
+            });
         })();
     </script>
 @endpush

@@ -16,6 +16,7 @@ use App\Models\LocationCategory;
 use App\Models\PlnChargerLocation;
 use App\Models\PlnChargerLocationDetail;
 use App\Services\GeocodingService;
+use App\Services\PublicSpkluStatsService;
 use Illuminate\Http\Request;
 
 class EvController extends Controller
@@ -50,7 +51,9 @@ class EvController extends Controller
             ])
             ->all();
 
-        return view('layouts.ev.product-tour', compact('productTourFeatures', 'productTourAssets', 'productTourFaqs'));
+        $publicStats = app(PublicSpkluStatsService::class)->summary();
+
+        return view('layouts.ev.product-tour', compact('productTourFeatures', 'productTourAssets', 'productTourFaqs', 'publicStats'));
     }
 
     public function plnMap()
