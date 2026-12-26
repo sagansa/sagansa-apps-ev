@@ -45,15 +45,17 @@ return [
     ],
 
     'overview' => [
-        'eyebrow' => 'One EV ownership journey',
         'title' => 'From trip planning to battery health.',
+        'description' => 'Seven capabilities that connect: from finding charging points and planning your trip, to understanding the condition of your battery.',
         'faq_label' => 'Common questions',
+        'faq_summary' => 'Quick answers to the questions drivers ask most.',
     ],
 
     'features' => [
         [
             'id' => 'spklu-map',
             'label' => 'SPKLU Map',
+            'summary' => 'Find charging points near you, filtered by connector type and power.',
             'title' => 'Find charging stations around you.',
             'description' => 'Browse the SPKLU map with search and filters, complete with markers showing how many charging points each area has.',
             'asset' => 'spklu-map',
@@ -62,6 +64,7 @@ return [
         [
             'id' => 'trip-planner',
             'label' => 'Trip Planner',
+            'summary' => 'Plan charging stops and energy needs before you leave.',
             'title' => 'Plan your journey before you leave.',
             'description' => 'Prepare charging stops and energy needs for your electric road trip.',
             'asset' => 'trip-planner',
@@ -70,6 +73,7 @@ return [
         [
             'id' => 'charging-session',
             'label' => 'Charging Session',
+            'summary' => 'Log the energy, duration, and cost of every session.',
             'title' => 'Keep a record of every charging session.',
             'description' => 'Log energy, duration, and cost so your charging experience stays easy to review.',
             'asset' => 'charging-session',
@@ -78,6 +82,7 @@ return [
         [
             'id' => 'charging-analytics',
             'label' => 'Charging Analytics',
+            'summary' => 'Read cost and efficiency patterns from your own history.',
             'title' => 'Turn your history into insight.',
             'description' => 'See cost and efficiency patterns from the charging sessions you have recorded.',
             'asset' => 'charging-analytics',
@@ -86,6 +91,7 @@ return [
         [
             'id' => 'my-ev',
             'label' => 'My EV + SOH',
+            'summary' => 'Track vehicle, battery, and State of Health in one view.',
             'title' => 'Know your vehicle at a glance.',
             'description' => 'Monitor your vehicle, battery, and State of Health in a single view.',
             'asset' => 'my-ev-cockpit',
@@ -94,6 +100,7 @@ return [
         [
             'id' => 'providers',
             'label' => 'Providers',
+            'summary' => 'Compare tariffs, admin fees, and location counts.',
             'title' => 'Compare providers and tariffs.',
             'description' => 'Browse SPKLU providers with tariffs, admin fees, and location counts in one place.',
             'asset' => 'providers',
@@ -102,6 +109,7 @@ return [
         [
             'id' => 'ev-market',
             'label' => 'EV Market',
+            'summary' => 'Market share, sales trends, and the Indonesian EV catalogue.',
             'title' => "Read Indonesia's EV market.",
             'description' => "The EV Market tab summarizes market share, sales trends, and Indonesia's electric vehicle catalog.",
             'asset' => 'ev-market',

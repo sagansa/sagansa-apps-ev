@@ -252,43 +252,75 @@
     font-size: clamp(2.25rem, 4.5vw, 4.3rem);
 }
 
+.product-tour-page .product-tour-overview__lede {
+    max-width: 62ch;
+    margin-top: 1.6rem;
+    color: var(--tour-muted);
+    font-size: 1.06rem;
+    line-height: 1.62;
+}
+
 .product-tour-page .product-tour-overview__links {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
-    gap: 1rem;
-    margin-top: 3.5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 3.5rem;
+    margin-top: 3.25rem;
+    border-bottom: 1px solid var(--tour-border);
 }
 
 .product-tour-page .product-tour-overview__links a {
     display: grid;
-    grid-template-columns: auto 1fr auto;
-    gap: 0.7rem;
-    align-items: center;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+        "label arrow"
+        "summary summary";
+    gap: 0.45rem 1.25rem;
+    align-items: baseline;
     min-width: 0;
-    padding: 1rem 0;
+    padding: 1.35rem 0;
     border-top: 1px solid var(--tour-ink);
-    border-bottom: 1px solid var(--tour-border);
     color: var(--tour-ink);
     text-decoration: none;
     transition: border-color 180ms ease, color 180ms ease;
 }
 
 .product-tour-page .product-tour-overview__links a:hover {
-    border-color: var(--tour-teal);
-    color: var(--tour-blue);
-}
-
-.product-tour-page .product-tour-overview__links a > span {
-    color: var(--tour-muted);
-    font-size: 0.72rem;
-    font-weight: 800;
+    border-top-color: var(--tour-teal);
 }
 
 .product-tour-page .product-tour-overview__links strong {
+    grid-area: label;
     min-width: 0;
     overflow-wrap: anywhere;
+    font-size: 1.12rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+    transition: color 180ms ease;
+}
+
+.product-tour-page .product-tour-overview__links a:hover strong {
+    color: var(--tour-blue);
+}
+
+.product-tour-page .product-tour-overview__summary {
+    grid-area: summary;
+    max-width: 40rem;
+    color: var(--tour-muted);
     font-size: 0.92rem;
-    line-height: 1.35;
+    line-height: 1.55;
+}
+
+.product-tour-page .product-tour-overview__arrow {
+    grid-area: arrow;
+    color: var(--tour-muted);
+    font-size: 1rem;
+    line-height: 1.4;
+    transition: color 180ms ease;
+}
+
+.product-tour-page .product-tour-overview__links a:hover .product-tour-overview__arrow {
+    color: var(--tour-teal);
 }
 
 .product-tour-page .product-tour-feature__actions {
@@ -722,6 +754,16 @@
 
     .product-tour-page .product-tour-overview {
         padding-block: 3.5rem;
+    }
+
+    .product-tour-page .product-tour-overview__lede {
+        margin-top: 1.25rem;
+        font-size: 1rem;
+    }
+
+    .product-tour-page .product-tour-overview__links {
+        grid-template-columns: minmax(0, 1fr);
+        margin-top: 2.5rem;
     }
 
     .product-tour-page .product-tour-overview h2,

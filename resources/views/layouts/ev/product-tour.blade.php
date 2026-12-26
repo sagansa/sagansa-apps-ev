@@ -52,20 +52,20 @@
         </section>
 
         <section id="features" class="product-tour-overview" data-tour-reveal aria-labelledby="features-title">
-            <p class="product-tour-eyebrow">{{ __('tour.overview.eyebrow') }}</p>
             <h2 id="features-title">{{ __('tour.overview.title') }}</h2>
+            <p class="product-tour-overview__lede">{{ __('tour.overview.description') }}</p>
             <div class="product-tour-overview__links">
                 @foreach ($productTourFeatures as $feature)
                     <a href="#{{ $feature['id'] }}">
-                        <span>{{ str_pad((string) ($loop->index + 1), 2, '0', STR_PAD_LEFT) }}</span>
                         <strong>{{ $feature['label'] }}</strong>
-                        <span aria-hidden="true">↗</span>
+                        <span class="product-tour-overview__summary">{{ $feature['summary'] }}</span>
+                        <span class="product-tour-overview__arrow" aria-hidden="true">↗</span>
                     </a>
                 @endforeach
                 <a href="#faq">
-                    <span>FAQ</span>
                     <strong>{{ __('tour.overview.faq_label') }}</strong>
-                    <span aria-hidden="true">↗</span>
+                    <span class="product-tour-overview__summary">{{ __('tour.overview.faq_summary') }}</span>
+                    <span class="product-tour-overview__arrow" aria-hidden="true">↗</span>
                 </a>
             </div>
         </section>

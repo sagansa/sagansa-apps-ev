@@ -45,15 +45,17 @@ return [
     ],
 
     'overview' => [
-        'eyebrow' => 'Satu alur kepemilikan EV',
         'title' => 'Dari rencana perjalanan sampai kesehatan kendaraan.',
+        'description' => 'Tujuh kemampuan yang saling menyambung: dari mencari titik isi dan merencanakan perjalanan, sampai memahami kondisi baterai kendaraan Anda.',
         'faq_label' => 'Pertanyaan umum',
+        'faq_summary' => 'Jawaban singkat untuk pertanyaan yang paling sering muncul.',
     ],
 
     'features' => [
         [
             'id' => 'spklu-map',
             'label' => 'Peta SPKLU',
+            'summary' => 'Cari titik isi di sekitar Anda, lengkap dengan filter jenis dan daya.',
             'title' => 'Temukan titik SPKLU di sekitar Anda.',
             'description' => 'Jelajahi peta SPKLU dengan pencarian dan filter, lengkap dengan penanda jumlah titik di tiap area.',
             'asset' => 'spklu-map',
@@ -62,6 +64,7 @@ return [
         [
             'id' => 'trip-planner',
             'label' => 'Trip Planner',
+            'summary' => 'Susun charging stop dan kebutuhan energi sebelum berangkat.',
             'title' => 'Rencanakan perjalanan sebelum berangkat.',
             'description' => 'Siapkan charging stop dan kebutuhan energi untuk perjalanan listrik Anda.',
             'asset' => 'trip-planner',
@@ -70,6 +73,7 @@ return [
         [
             'id' => 'charging-session',
             'label' => 'Charging Session',
+            'summary' => 'Catat energi, durasi, dan biaya setiap sesi charging.',
             'title' => 'Simpan setiap sesi charging.',
             'description' => 'Catat energi, durasi, dan biaya agar pengalaman charging mudah dipahami kembali.',
             'asset' => 'charging-session',
@@ -78,6 +82,7 @@ return [
         [
             'id' => 'charging-analytics',
             'label' => 'Charging Analytics',
+            'summary' => 'Baca pola biaya dan efisiensi dari riwayat sesi Anda.',
             'title' => 'Ubah riwayat menjadi insight.',
             'description' => 'Lihat pola biaya dan efisiensi dari sesi charging yang sudah tersimpan.',
             'asset' => 'charging-analytics',
@@ -86,6 +91,7 @@ return [
         [
             'id' => 'my-ev',
             'label' => 'My EV + SOH',
+            'summary' => 'Pantau kendaraan, baterai, dan State of Health dalam satu tampilan.',
             'title' => 'Kenali kendaraan dari cockpit-nya.',
             'description' => 'Pantau kendaraan, baterai, dan State of Health dalam satu tampilan.',
             'asset' => 'my-ev-cockpit',
@@ -94,6 +100,7 @@ return [
         [
             'id' => 'providers',
             'label' => 'Provider',
+            'summary' => 'Bandingkan tarif, biaya admin, dan jumlah lokasi tiap provider.',
             'title' => 'Bandingkan provider dan tarifnya.',
             'description' => 'Lihat daftar provider SPKLU beserta tarif, biaya admin, dan jumlah lokasinya dalam satu tempat.',
             'asset' => 'providers',
@@ -102,6 +109,7 @@ return [
         [
             'id' => 'ev-market',
             'label' => 'EV Market',
+            'summary' => 'Pangsa pasar, tren penjualan, dan katalog kendaraan listrik Indonesia.',
             'title' => 'Baca pasar EV Indonesia.',
             'description' => 'Tab EV Market merangkum pangsa pasar, tren penjualan, dan katalog kendaraan listrik di Indonesia.',
             'asset' => 'ev-market',
