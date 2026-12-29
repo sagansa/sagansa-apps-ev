@@ -63,6 +63,13 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 (PHP_VERSION_ID >= 80500 ? \Pdo\Mysql::ATTR_SSL_CA : \PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
+                // Koneksi persisten (REVISI 2026-12-29): tiap worker FPM memakai
+                // ulang SATU koneksi MySQL — jumlah connect() baru runtuh, tidak
+                // lagi menumbuk limit koneksi/detik shared hosting (insiden
+                // EPERM 2026-12-29). Toggle via env; false = perilaku lama.
+                // Risiko: koneksi idle terbunuh wait_timeout → sesekali "server
+                // has gone away" — pantau log; kembalikan false bila marak.
+                \PDO::ATTR_PERSISTENT => (bool) env('DB_PERSISTENT', false),
             ]) : [],
         ],
 
