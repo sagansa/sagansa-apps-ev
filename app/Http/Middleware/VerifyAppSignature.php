@@ -99,7 +99,10 @@ class VerifyAppSignature
         }
 
         $key = 'app_gate:nonce:'.$clientId.':'.$nonce;
-        if (! Cache::add($key, 1, (int) config('app_gate.nonce_ttl', 600))) {
+        // nonce_store 'file' di production (REVISI 2026-12-29): gerbang tidak
+        // membuka koneksi MySQL — Cache::store(null) = store default.
+        $store = Cache::store(config('app_gate.nonce_store'));
+        if (! $store->add($key, 1, (int) config('app_gate.nonce_ttl', 600))) {
             return self::DETAIL_REPLAYED;
         }
 

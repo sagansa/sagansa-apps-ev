@@ -8,6 +8,11 @@ return [
     'mode' => env('APP_GATE_MODE', 'off'),
     'timestamp_window' => (int) env('APP_GATE_TIMESTAMP_WINDOW', 300),
     'nonce_ttl' => (int) env('APP_GATE_NONCE_TTL', 600),
+    // Store cache nonce — REVISI 2026-12-29: default null = store default
+    // (CACHE_STORE). Di production shared hosting set 'file' agar gerbang
+    // TIDAK menyentuh MySQL sama sekali — mengurangi beban koneksi bersamaan
+    // saat gelombang sinkron SPKLU (SQLSTATE[HY000][2002] EPERM 2026-12-29).
+    'nonce_store' => env('APP_GATE_CACHE_STORE'),
     'clients' => array_filter([
         'android-store' => array_values(array_filter([
             env('APP_GATE_SECRET_ANDROID_STORE'),

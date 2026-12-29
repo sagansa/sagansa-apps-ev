@@ -134,4 +134,19 @@ class VerifyAppSignatureTest extends TestCase
         $resp = $this->handle($this->signed(Request::create('/api/v1/spklu', 'GET')));
         $this->assertSame('passed', $resp->getContent());
     }
+
+    public function test_nonce_store_konfigurasi_dihormati_replay_tetap_terdeteksi(): void
+    {
+        // REVISI 2026-12-29: production memakai store 'file' agar gerbang
+        // tidak membuka koneksi MySQL saat gelombang sinkron SPKLU.
+        Cache::store('file')->clear();
+        config(['app_gate.nonce_store' => 'file']);
+        $req = $this->signed(Request::create('/api/v1/spklu', 'GET'));
+        $this->assertSame('passed', $this->handle($req)->getContent());
+        $body = json_decode($this->handle(clone $req)->getContent(), true);
+        $this->assertSame('replayed_nonce', $body['detail']);
+        // Nonce benar-benar tersimpan di store 'file', bukan store default.
+        $this->assertTrue(Cache::store('file')->has('app_gate:nonce:tools:'.$req->header('X-App-Nonce')));
+        Cache::store('file')->clear();
+    }
 }

@@ -6,6 +6,8 @@ use App\Http\Resources\SpkluLocationResource;
 use App\Models\ChargingStation;
 use App\Support\SpkluServing;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Serving SPKLU dari lapisan KANONIK (charging_stations + charging_station_chargers).
@@ -16,7 +18,55 @@ use Illuminate\Http\Request;
  */
 class SpkluLocationController extends Controller
 {
+    /** Prefix key response cache — bump saat bentuk payload berubah. */
+    private const CACHE_PREFIX = 'spklu.serving.v1.';
+
     public function index(Request $request)
+    {
+        // Jalur sinkron tanpa filter (per_page besar, halaman per halaman)
+        // = titik terberat hosting — response cache 10 menit (REVISI
+        // 2026-12-29, pattern PublicSpkluStatsService). Request user-spesifik
+        // (search/nearby/updated_since) TIDAK di-cache: fingerprint-nya
+        // unik per user sehingga hit rate-nya nol dan cache bisa bengkak.
+        if ($cacheKey = $this->servingCacheKey($request)) {
+            try {
+                $cached = Cache::store((string) config('spklu_serving.cache_store'))
+                    ->remember(
+                        $cacheKey,
+                        now()->addMinutes((int) config('spklu_serving.cache_ttl_minutes', 10)),
+                        fn () => $this->buildIndexResponse($request)->getData(true),
+                    );
+
+                return response()->json($cached);
+            } catch (\Throwable $e) {
+                // Cache gagal (disk penuh dsb.) → layani langsung, jangan 500.
+                Log::warning('spklu-serving: cache gagal, hitung langsung', ['error' => $e->getMessage()]);
+            }
+        }
+
+        return $this->buildIndexResponse($request);
+    }
+
+    /**
+     * Key cache utk request sinkron murni (tanpa search/nearby/updated_since),
+     * memasukkan query string + header X-Coord-Codec (koordinat ter-encode
+     * vs mentah mengubah payload). Null = request tidak layak cache.
+     */
+    private function servingCacheKey(Request $request): ?string
+    {
+        foreach (['search', 'lat', 'lng', 'radius', 'updated_since'] as $param) {
+            if ($request->filled($param)) {
+                return null;
+            }
+        }
+
+        $query = $request->query();
+        ksort($query);
+
+        return self::CACHE_PREFIX.md5(serialize($query).'|'.(string) $request->header('X-Coord-Codec'));
+    }
+
+    private function buildIndexResponse(Request $request): \Illuminate\Http\JsonResponse
     {
         $query = SpkluServing::baseQuery();
 
@@ -116,13 +166,16 @@ class SpkluLocationController extends Controller
 
         $locations = $query->paginate($perPage, ['*'], 'page', $page);
 
+        // toResponse → JsonResponse (payload array utk jalur cache; lihat
+        // servingCacheKey/buildIndexResponse pemanggil).
         return SpkluLocationResource::collection($locations)
             ->additional([
                 'status' => 'success',
                 'meta' => array_merge($markers, [
                 'data_version' => SpkluServing::computeDataVersion(),
                 ]),
-            ]);
+            ])
+            ->toResponse($request);
     }
 
     /**
