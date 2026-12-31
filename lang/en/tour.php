@@ -55,7 +55,7 @@ return [
         [
             'id' => 'spklu-map',
             'label' => 'SPKLU Map',
-            'summary' => 'Find charging points near you, filtered by connector type and power.',
+            'summary' => 'An illustration of the SPKLU network reach across major Indonesian cities.',
             'title' => 'Find charging stations around you.',
             'description' => 'Browse the SPKLU map with search and filters, complete with markers showing how many charging points each area has.',
             'asset' => 'spklu-map',
@@ -126,6 +126,18 @@ return [
         'description' => 'Connect vehicle data through OBD to see trip and condition information in the EV Charge ID cockpit. This data helps you understand your driving habits and care for your vehicle in context.',
         'cta' => 'Bring this insight to your journeys',
         'alt' => 'Vehicle cockpit with OBD telemetry in EV Charge ID',
+    ],
+
+    // "Indonesia SPKLU Network" section — video + stylized map, decorative
+    // without real SPKLU data points (spec 2026-12-31).
+    'network' => [
+        'eyebrow' => 'Indonesia SPKLU Network',
+        'title' => 'A charging network that keeps growing across Indonesia.',
+        'lede' => 'From Medan to Papua, the multi-operator SPKLU network keeps expanding. See the illustrated reach, then explore the full map with search and filters in the app.',
+        'video_caption' => 'Simulated charging session at a public charging station',
+        'map_caption' => 'Illustrated reach across major cities',
+        'map_note' => 'Illustration of reach — explore the full map in the app.',
+        'cta' => 'Explore the full map in the app',
     ],
 
     'faq' => [

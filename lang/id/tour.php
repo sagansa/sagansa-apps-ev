@@ -55,7 +55,7 @@ return [
         [
             'id' => 'spklu-map',
             'label' => 'Peta SPKLU',
-            'summary' => 'Cari titik isi di sekitar Anda, lengkap dengan filter jenis dan daya.',
+            'summary' => 'Ilustrasi jangkauan jaringan SPKLU di kota-kota besar Indonesia.',
             'title' => 'Temukan titik SPKLU di sekitar Anda.',
             'description' => 'Jelajahi peta SPKLU dengan pencarian dan filter, lengkap dengan penanda jumlah titik di tiap area.',
             'asset' => 'spklu-map',
@@ -126,6 +126,18 @@ return [
         'description' => 'Hubungkan data kendaraan melalui OBD untuk melihat informasi perjalanan dan kondisi kendaraan dalam cockpit EV Charge ID. Data ini membantu Anda memahami kebiasaan berkendara dan merawat kendaraan berdasarkan konteksnya.',
         'cta' => 'Bawa insight ini ke perjalanan Anda',
         'alt' => 'Cockpit kendaraan dengan telemetry OBD EV Charge ID',
+    ],
+
+    // Section "Jaringan SPKLU Indonesia" — video + peta stylized, dekoratif
+    // tanpa titik data SPKLU (spec 2026-12-31).
+    'network' => [
+        'eyebrow' => 'Jaringan SPKLU Indonesia',
+        'title' => 'Jaringan isi daya yang terus tumbuh di seluruh Indonesia.',
+        'lede' => 'Dari Medan sampai Papua, jaringan SPKLU lintas operator terus bertambah. Lihat ilustrasi jangkauannya, lalu jelajahi peta lengkap dengan pencarian dan filter di aplikasi.',
+        'video_caption' => 'Simulasi pengisian daya di SPKLU',
+        'map_caption' => 'Ilustrasi jangkauan kota-kota besar',
+        'map_note' => 'Ilustrasi jangkauan — jelajahi peta lengkap di aplikasi.',
+        'cta' => 'Jelajahi peta lengkap di aplikasi',
     ],
 
     'faq' => [
