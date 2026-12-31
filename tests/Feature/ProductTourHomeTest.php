@@ -15,6 +15,10 @@ class ProductTourHomeTest extends TestCase
         $response->assertSee('Trip Planner');
         $response->assertSee('Charging Session');
         $response->assertSee('My EV + SOH');
+        $response->assertSee('product-tour-network__video');
+        $response->assertSee('videos/spklu-network-tour.mp4');
+        $response->assertSee('indonesia-map__city');
+        $response->assertSee('id="spklu-map"', false);
         $response->assertDontSee('leaflet-container');
         $response->assertDontSee('plnLocations');
         $response->assertDontSee('filter-pln-locations');

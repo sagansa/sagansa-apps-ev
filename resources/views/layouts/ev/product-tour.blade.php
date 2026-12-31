@@ -106,7 +106,41 @@
             </div>
         </section>
 
+        {{-- Section dedicated "Jaringan SPKLU Indonesia" — video + peta stylized
+             dekoratif tanpa titik data SPKLU (spec 2026-12-31). Anchor id="spklu-map"
+             dipertahankan; entri spklu-map pada loop fitur di-skip agar tak dobel. --}}
+        <section id="spklu-map" class="product-tour-network" aria-labelledby="spklu-map-title">
+            <div class="product-tour-network__header" data-tour-reveal>
+                <p class="product-tour-eyebrow">{{ __('tour.network.eyebrow') }}</p>
+                <h2 id="spklu-map-title">{{ __('tour.network.title') }}</h2>
+                <p>{{ __('tour.network.lede') }}</p>
+                <a href="#download" class="product-tour-text-link">{{ __('tour.network.cta') }} <span aria-hidden="true">↗</span></a>
+            </div>
+            <div class="product-tour-network__grid">
+                <figure class="product-tour-network__video-wrap" data-tour-reveal>
+                    <video class="product-tour-network__video" autoplay muted loop playsinline preload="metadata"
+                           poster="{{ asset('videos/spklu-network-tour-poster.jpg') }}"
+                           aria-label="{{ __('tour.network.video_caption') }}">
+                        <source src="{{ asset('videos/spklu-network-tour.mp4') }}" type="video/mp4">
+                    </video>
+                    <figcaption>{{ __('tour.network.video_caption') }}</figcaption>
+                </figure>
+                <figure class="product-tour-network__map-wrap" data-tour-reveal>
+                    <div class="product-tour-network__map-panel">
+                        @include('partials.indonesia-map')
+                    </div>
+                    <figcaption>
+                        {{ __('tour.network.map_caption') }}
+                        <span class="product-tour-network__note">{{ __('tour.network.map_note') }}</span>
+                    </figcaption>
+                </figure>
+            </div>
+        </section>
+
         @foreach ($productTourFeatures as $index => $feature)
+            @if ($feature['id'] === 'spklu-map')
+                @continue
+            @endif
             <section id="{{ $feature['id'] }}" class="product-tour-feature {{ $index % 2 ? 'product-tour-feature--reverse' : '' }}" aria-labelledby="{{ $feature['id'] }}-title">
                 <div class="product-tour-feature__media" data-tour-reveal>
                     <picture>
@@ -266,6 +300,19 @@
                 if (event.key === 'Escape') {
                     close();
                 }
+            });
+        })();
+
+        // Reduced-motion: video jaringan SPKLU tidak autoplay — poster + kontrol
+        // manual (spec 2026-12-31).
+        (() => {
+            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                return;
+            }
+            document.querySelectorAll('.product-tour-network__video').forEach((video) => {
+                video.removeAttribute('autoplay');
+                video.removeAttribute('loop');
+                video.controls = true;
             });
         })();
     </script>
